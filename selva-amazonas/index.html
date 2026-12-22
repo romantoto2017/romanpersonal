@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Selva amazónica en 11 pasos</title>
+<meta name="claude:search" content="Escena 3D interactiva de la selva amazónica hecha en three.js: tres cascadas, río, puente de madera y cabaña con faroles. Se recorre en 11 pasos, desde una maqueta simple hasta el render final con sombras suaves, reflejos, bruma y luz volumétrica. Se puede orbitar la cámara y prender o apagar cada técnica gráfica.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d1512">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;600;800&display=swap">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/"
+} }
+</script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="gl" aria-label="Escena 3D: selva amazónica con tres cascadas, río, puente y cabaña"></canvas>
+
+<div id="load" role="status">
+  <strong>Selva amazónica</strong>
+  <span id="loadMsg">Descargando three.js</span>
+  <div class="bar"><i id="loadBar"></i></div>
+</div>
+
+<main id="hud" hidden>
+  <section id="card" aria-live="polite">
+    <div class="step"><b id="count">Paso 11 / 11</b><div id="dots" role="group" aria-label="Ir a un paso"></div></div>
+    <h1 id="name">Emisivos y bloom</h1>
+    <p id="desc">Los faroles brillan de verdad.</p>
+  </section>
+  <nav id="bar" aria-label="Controles">
+    <button id="prev" aria-label="Paso anterior"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <button id="play" class="wide"><svg viewBox="0 0 24 24"><path id="playIcon" d="M8 5l11 7-11 7z"/></svg><span id="playTxt">Desde cero</span></button>
+    <button id="next" aria-label="Paso siguiente"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+    <button id="more" aria-expanded="false" aria-controls="panel" aria-label="Técnicas, vistas y calidad"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button>
+  </nav>
+</main>
+
+<aside id="panel" hidden aria-label="Ajustes">
+  <h2>Cámara</h2>
+  <div id="views" class="row"></div>
+  <h2>Técnicas</h2>
+  <ul id="list"></ul>
+  <h2>Calidad</h2>
+  <div id="qual" class="row"></div>
+  <p id="stats"></p>
+  <p class="keys">Teclas: flechas para cambiar de paso, espacio para reproducir, H para ocultar la interfaz.</p>
+</aside>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
