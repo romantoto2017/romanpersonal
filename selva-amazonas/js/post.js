@@ -66,7 +66,7 @@ export class Post {
           vec4 c=uShMat*vec4(q,1.);float s=1.;if(c.x>0.&&c.x<1.&&c.y>0.&&c.y<1.&&c.z<1.)s=step(c.z-.001,texture2D(uShMap,c.xy).r);
           // Los claros del dosel que queda fuera de cuadro: recortan la luz en haces a lo largo del sol.
           float o=textureLod(tZ,vec2(dot(q,sa),dot(q,sb))*.027+uTime*.0004,0.).x;s*=.12+2.5*smoothstep(.55,.69,o);
-          vec3 S=uSunCol*s*ph*92.+vec3(.62,.72,.66)*.26;float a=exp(-d*dt);L+=T0*(1.-a)*S;T0*=a;
+          vec3 S=uSunCol*s*ph*92.+vec3(.62,.72,.66)*.26*uLuz;float a=exp(-d*dt);L+=T0*(1.-a)*S;T0*=a;
         }
         gl_FragColor=vec4(dot(L,vec3(.3333)),L.r-L.b,T0,z);
       }`, { ...U, ...com, uCam: u(new THREE.Vector3()), uVI: u(new THREE.Matrix4()), tZ: u(null), uFall: u([new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()]) });

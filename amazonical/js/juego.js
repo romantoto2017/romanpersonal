@@ -31,7 +31,7 @@ function sembrar() {
   const tr = s.troncos.filter((t) => t.y < 6), gordos = tr.filter((t) => t.r > 0.2), palmas = tr.filter((t) => t.r <= 0.2), de = (l) => () => { const t = r.pick(l); return [t.x, t.z, t.y]; }, libre = () => [r.range(-26, 27), r.range(-16, 34), 0];
   cerca('palo', 16, [0.8, 3], de(gordos)); cerca('bananas', 9, [0.5, 1.6], de(palmas.length ? palmas : tr)); cerca('flor', 9, [0, 1], libre);
   for (let i = 0, k = 0; i < 4000 && k < 14; i++) { const [x, z] = libre(); if (!seco(x, z) || ![0, 1, 2, 3].some((q) => s.agua(x + Math.cos(q * 1.57) * 1.6, z + Math.sin(q * 1.57) * 1.6))) continue; M('piedra', x, z); k++; }
-  for (const f of FIELD) { if (f.trunk || f.leaves || f.rock) continue; const e = w.campo.e.find((q) => q.m === f.m); f.list.forEach((m, i) => { const g = m.elements; if (cosas.some((c) => Math.abs(g[12] - c.o.position.x) < 0.45 && Math.abs(g[14] - c.o.position.z) < 0.45 && Math.abs(g[13] - c.o.position.y) < 1)) e.D[i] = -1e9; }); } // sin maleza encima, que se vean
+  for (const c of cosas) w.campo.despejar(c.o.position.x, c.o.position.y, c.o.position.z, 0.45); // sin maleza encima, que se vean
   for (const [t, x] of [['flor', -6], ['bananas', 9], ['flor', 24]]) { const c = s.cima(x); M(t, x, c.z - 2.5); } // premio por llegar arriba
 }
 const soltar = (tipo, x, z) => { const o = mod.objetos[tipo].clone(), y = w.solido.suelo(x, z, j.y + 1); o.position.set(x, y + 0.03, z); o.rotation.y = Math.random() * 6.28; w.scene.add(o); cosas.push({ id: null, tipo, o, hasta: 0 }); };
@@ -114,7 +114,7 @@ function buscarAccion() {
 }
 function golpear() { if (estado === 'jugando' && inv.armado && !['pared', 'sube', 'agua'].includes(j.modo) && j.energia > 3 && brazos.pegar()) j.sumar('energia', -3); }
 function impacto() {
-  let t = null, m = 2.3; for (const q of w.solido.troncos) { const dx = q.x - j.x, dz = q.z - j.z, d = Math.hypot(dx, dz), l = d - q.r; if (l < m && l < 1.5 && (dx * -Math.sin(j.yaw) + dz * -Math.cos(j.yaw)) / d > 0.8 && j.y < q.y + q.h) { m = l; t = q; } }
+  let t = null, m = 2.3; for (const q of w.solido.cercanos(j.x, j.z)) { const dx = q.x - j.x, dz = q.z - j.z, d = Math.hypot(dx, dz), l = d - q.r; if (l < m && l < 1.5 && (dx * -Math.sin(j.yaw) + dz * -Math.cos(j.yaw)) / d > 0.8 && j.y < q.y + q.h) { m = l; t = q; } }
   if (!t) return; const a = Math.atan2(j.x - t.x, j.z - t.z), p = _v.set(t.x + Math.sin(a) * t.r, ojo.y - 0.25, t.z + Math.cos(a) * t.r); astillar(p, a); sacudon = 1;
   if (++t.golpes % 4 === 0) { soltar('palo', t.x + Math.sin(a + 0.7) * (t.r + 0.75), t.z + Math.cos(a + 0.7) * (t.r + 0.75)); avisar('Cayó un palo'); }
 }
@@ -208,7 +208,7 @@ function paso(dt) {
     if (j.muerto) { const m = Math.max(1, Math.round(j.tiempo / 60)); $('causa').textContent = `${j.muerto} Aguantaste ${m} ${m === 1 ? 'minuto' : 'minutos'}.`; ir('fin'); }
   } else if (estado === 'menu' || (estado === 'ajustes' && volver === 'menu')) { camaraMenu(reloj); hombre.pose(reloj); }
   else if (estado === 'inventario') { dibujarLona(); return; } else if (congelado) return; // en pausa queda el último cuadro y la batería descansa
-  w.dibujar(reloj, j && estado !== 'menu' && brazos.g.visible && j.sub && c.position.y < 0); congelado = estado === 'pausa' || estado === 'fin' || (estado === 'ajustes' && volver === 'pausa');
+  w.dibujar(reloj, j && estado !== 'menu' && brazos.g.visible && j.sub && c.position.y < 0, estado === 'menu' || !j ? 400 : j.tiempo); congelado = estado === 'pausa' || estado === 'fin' || (estado === 'ajustes' && volver === 'pausa');
 }
 function dibujarLona() {
   if (congelado === 'lona') return; const { renderer: r, post } = w, viejo = {}; for (const k of ['uVol', 'uPart', 'uRefl', 'uSub']) { viejo[k] = U[k].value; U[k].value = 0; } U.uTime.value = reloj;
@@ -232,6 +232,6 @@ $('gl').addEventListener('webglcontextlost', (e) => { e.preventDefault(); docume
 mod = await cargarModelos((v) => barra(v * 0.15)); w = await crearMundo($('gl'), (v, m) => barra(0.15 + v * 0.8, m)); w.sombras(ajustes.sombras);
 hombre = new Hombre(mod); w.scene.add(hombre.g, w.camera); brazos = new Brazos(mod, w.camera); brazos.g.visible = false; sembrar(); crearLona();
 { const g = new THREE.BoxGeometry(0.045, 0.008, 0.018), m = new THREE.MeshLambertMaterial({ color: 0xc79a62 }); m.onBeforeCompile = (s) => { Object.assign(s.uniforms, U); }; ast = new THREE.InstancedMesh(g, m, 40); ast.frustumCulled = false; ast.count = 0; ast.visible = false; w.scene.add(ast); }
-estado = 'menu'; medir(); camaraMenu(0); hombre.pose(0); hombre.g.updateMatrixWorld(true); w.dibujar(0, false); w.capturarAgua(); w.dibujar(0, false); barra(1); ir('menu');
+estado = 'menu'; medir(); camaraMenu(0); hombre.pose(0); hombre.g.updateMatrixWorld(true); await w.preparar(w.camera.position); w.dibujar(0, false); w.capturarAgua(); w.dibujar(0, false); barra(1); ir('menu');
 Object.assign(window, { AZ: { get j() { return j; }, get inv() { return inv; }, get cosas() { return cosas; }, get estado() { return estado; }, w, ent, paso, ir, empezar, brazos, hombre, VISTA, golpear, lona, U, THREE, mod } });
 if (!Q.has('manual')) { ultimo = performance.now(); requestAnimationFrame(bucle); }

@@ -14,12 +14,12 @@ float sunAt(vec3 p){vec4 c=uShMat*vec4(p,1.);if(c.x<0.||c.x>1.||c.y<0.||c.y>1.)r
   return mix(1.,s*.25,uShadow);}
 `;
 
-export function buildWater(scene, flow) {
+export function buildWater(scene, flow, R = FLOW) {
   const refl = new THREE.WebGLRenderTarget(16, 16, { type: THREE.HalfFloatType, samples: T.msaa ? 2 : 0 });
   const mat = new THREE.ShaderMaterial({
     transparent: true, side: T.game ? THREE.DoubleSide : THREE.FrontSide,
     uniforms: { ...U, tE: { value: null }, uCube: { value: 0 }, tR: { value: refl.texture }, uTM: { value: new THREE.Matrix4() }, tF: { value: flow }, tW: { value: TX.water }, tZ: { value: TX.noise },
-      uO: { value: new THREE.Vector4(FLOW.x0, FLOW.z0, FLOW.sx, FLOW.sz) } },
+      uO: { value: new THREE.Vector4(R.x0, R.z0, R.sx, R.sz) } },
     vertexShader: GLOB + 'uniform mat4 uTM;varying vec4 vR;varying vec3 vW;void main(){vec4 p=modelMatrix*vec4(position,1.);vW=p.xyz;vR=uTM*p;gl_Position=projectionMatrix*viewMatrix*p;}',
     fragmentShader: GLOB + 'varying vec3 vW;varying vec4 vR;' + FOG + SUN1 + /* glsl */`
       uniform sampler2D tR,tF,tW,tZ;uniform vec4 uO;uniform samplerCube tE;uniform float uCube;
@@ -39,17 +39,21 @@ export function buildWater(scene, flow) {
         vec2 ruv=vR.xy/vR.w+N.xz*vec2(.40,.70)*(.25+.75*exp(-d*.018));
         vec3 rf=texture2D(tR,clamp(ruv,.002,.998)).rgb;
         rf+=.55*texture2D(tR,clamp(ruv+vec2(.0015,.006),.002,.998)).rgb;rf/=1.55;
-        vec3 flatR=mix(vec3(.17,.27,.27),hazeCol(reflect(-V,N))*.75,.35);
+        vec3 flatR=mix(vec3(.17,.27,.27)*uLuz,hazeCol(reflect(-V,N))*.75,.35);
         // sin reflejo planar: mapa de entorno capturado una vez, corregido por la posición
-        if(uCube>.5){vec3 q=reflect(-V,normalize(mix(vec3(0.,1.,0.),N,.7)));q.y=abs(q.y)+.02;flatR=textureCube(tE,(vW-vec3(4.,0.,-6.))*.035+q).rgb*.92;}
+        if(uCube>.5){vec3 q=reflect(-V,normalize(mix(vec3(0.,1.,0.),N,.7)));q.y=abs(q.y)+.02;flatR=textureCube(tE,(vW-vec3(4.,0.,-6.))*.035+q).rgb*.92*uLuz;}
+        ${T.game ? 'if(uCube>1.5){vec3 q=reflect(-V,normalize(mix(vec3(0.,1.,0.),N,.7)));q.y=abs(q.y);float mt=smoothstep(.26,.07,q.y+(texture2D(tZ,q.xz*1.7).x-.5)*.16);flatR=mix(mix(hazeCol(q),uCenit*1.1,smoothstep(.1,.8,q.y)),vec3(.050,.072,.030)*uLuz+hazeCol(q)*.13,mt);}' : ''}
         rf=mix(flatR,rf,uRefl);
         // cuerpo del agua
         float dp=max(depth,0.),path=dp/max(V.y,.28);
-        vec3 ab=exp(-path*vec3(1.55,.62,.78));float su=sunAt(vW);
+        // Río de aguas blancas: el sedimento andino lo vuelve café con leche; el arroyo claro se le mezcla de a poco.
+        float br=${T.game ? 'clamp(smoothstep(92.,196.,vW.z+(texture2D(tZ,vW.xz*.013).x-.5)*90.)+smoothstep(58.,74.,abs(vW.x)),0.,1.)' : '0.'};
+        vec3 ab=exp(-path*mix(vec3(1.55,.62,.78),vec3(2.6,3.4,5.2),br));float su=sunAt(vW);
         vec3 body=mix(vec3(.016,.062,.044),vec3(.095,.165,.100),ab.g)*(.48+1.15*su);
+        body=mix(body,mix(vec3(.205,.118,.052),vec3(.285,.180,.088),texture2D(tZ,ga*.021).x*.6+A.a*.4)*(.42+.92*su),br);
         float alpha=clamp(1.-ab.g*.92,0.,1.)*smoothstep(-.10,.03,depth);
         float Fm=mix(F*.75,min(F*1.15+.17,1.),uRefl);
-        vec3 c=mix(body,rf,Fm);
+        vec3 c=mix(body*uLuz,rf,Fm);
         vec3 H=normalize(V+uSunDir);float ndh=max(dot(N,H),0.);
         c+=uSunCol*su*(pow(ndh,420.)*26.+pow(ndh,60.)*.5)*uRefl*mix(.4,1.,uFlow);
         // espuma que sigue la corriente
@@ -57,16 +61,16 @@ export function buildWater(scene, flow) {
         float pat=fa*.62+fb*.5,edge=smoothstep(.20,.0,depth+.05*sin(uTime*.9+g.x*1.3+g.y)+.07*(A.a-.5))*smoothstep(-.10,-.02,depth);
         float am=clamp(foamA+edge*(.30+.35*clamp(sp,0.,1.))*uFlow,0.,1.25);
         float fo=smoothstep(1.-am,1.-am+.42,pat+.10)*step(.03,am);fo=clamp(fo+smoothstep(.72,1.1,am)*.65,0.,1.);
-        vec3 fc=vec3(.78,.84,.84)*(.34+.80*su)*(.72+.42*fb);
+        vec3 fc=mix(vec3(.78,.84,.84),vec3(.70,.60,.46),br)*uLuz*(.34+.80*su)*(.72+.42*fb);
         c=mix(c,fc,fo*.92);alpha=max(max(alpha,Fm),fo);
         alpha=mix(max(alpha,.82*smoothstep(-.02,.1,depth)),alpha,max(uTex,uRefl));
         c=mix(mix(vec3(.11,.22,.22),c,.35),c,max(uRefl,uFlow));
         if(!gl_FrontFacing){ // desde abajo: ventana de Snell
-          float up=abs(V.y)+dot(rip,vec2(.10));c=mix(vec3(.020,.085,.066),vec3(.62,.86,.74)*(.45+.75*su),smoothstep(.58,.80,up));alpha=.94;}
+          float up=abs(V.y)+dot(rip,vec2(.10));c=mix(mix(vec3(.020,.085,.066),vec3(.10,.058,.024),br),mix(vec3(.62,.86,.74),vec3(.50,.32,.15),br)*(.45+.75*su),smoothstep(.58,.80,up));alpha=.94;}
         gl_FragColor=vec4(haze(c,vW),clamp(alpha,0.,1.));
       }`,
   });
-  const geo = new THREE.PlaneGeometry(FLOW.sx, FLOW.sz); geo.rotateX(-Math.PI / 2); geo.translate(FLOW.x0 + FLOW.sx / 2, 0, FLOW.z0 + FLOW.sz / 2);
+  const geo = new THREE.PlaneGeometry(R.sx, R.sz); geo.rotateX(-Math.PI / 2); geo.translate(R.x0 + R.sx / 2, 0, R.z0 + R.sz / 2);
   const mesh = new THREE.Mesh(geo, mat); mesh.renderOrder = 1; mesh.frustumCulled = false; mesh.layers.set(2); scene.add(mesh);
   return { mesh, mat, refl };
 }
@@ -137,7 +141,7 @@ export function buildFalls(scene) {
         float af=(1.-smoothstep(.97,1.,q))*step(L,.5);
         col=mix(fl,col,uFlow);al=mix(af,al,uFlow);
         if(al<.01)discard;
-        gl_FragColor=vec4(haze(col,vW),al);
+        gl_FragColor=vec4(haze(col*uLuz,vW),al);
       }`,
   });
   const m = new THREE.Mesh(g.build(), mat); m.renderOrder = 2; m.frustumCulled = false; scene.add(m);
@@ -182,7 +186,7 @@ export function buildParticles(bases) {
         else if(vK<1.5){a=1.-r;c=vec3(.95,1.,1.)*(.55+.9*su);}
         else {a=pow(1.-r,2.);c=mix(vec3(.35,.42,.30),vec3(1.9,1.65,1.1),su);}
         a*=soft*vS.x*smoothstep(.4,2.5,vZ);
-        gl_FragColor=vec4(haze(c,vW)*a,a*(vK>1.5?.4:1.));
+        gl_FragColor=vec4(haze(c*uLuz,vW)*a,a*(vK>1.5?.4:1.));
       }`,
   });
   const m = new THREE.Mesh(g, mat); m.frustumCulled = false; const s = new THREE.Scene(); s.add(m); return { scene: s, mat };

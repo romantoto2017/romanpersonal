@@ -6,22 +6,32 @@ import { bakeCliff } from './bake.js';
 import { cliffMat, groundMat, rockMat, depthFor } from './materials.js';
 
 /* ---------- Cauce ---------- */
-const RIVER = [[3, -18, 6], [4, -10, 4.1], [6.4, -2, 3.35], [7, 6, 3.35], [4.4, 13, 3.6], [-0.6, 19.5, 3.9], [-6.2, 26, 4.4], [-12.5, 34, 5.2], [-20, 48, 6.5]];
-const curve = new THREE.CatmullRomCurve3(RIVER.map(([x, z, w]) => vec(x, w, z)));
-const RS = Array.from({ length: 141 }, (_, i) => { const p = curve.getPoint(i / 140), t = curve.getTangent(i / 140); const l = Math.hypot(t.x, t.z); return { x: p.x, z: p.z, w: p.y, tx: t.x / l, tz: t.z / l }; });
+const LARGO = T.game ? [[-27, 66, 6], [-18, 92, 5.4], [4, 118, 5.8], [12, 146, 6.4], [-4, 174, 7.4], [-14, 200, 9.5], [-12, 236, 15]] : []; // en el juego el arroyo sigue hasta el río grande
+const RIVER = [[3, -18, 6], [4, -10, 4.1], [6.4, -2, 3.35], [7, 6, 3.35], [4.4, 13, 3.6], [-0.6, 19.5, 3.9], [-6.2, 26, 4.4], [-12.5, 34, 5.2], [-20, 48, 6.5], ...LARGO];
+const cauce = (puntos, n) => { const curve = new THREE.CatmullRomCurve3(puntos.map(([x, z, w]) => vec(x, w, z))); return Array.from({ length: n + 1 }, (_, i) => { const p = curve.getPoint(i / n), t = curve.getTangent(i / n); const l = Math.hypot(t.x, t.z); return { x: p.x, z: p.z, w: p.y, tx: t.x / l, tz: t.z / l }; }); };
+const RS = cauce(RIVER, T.game ? 260 : 140);
+// Solo en el juego: el río grande y marrón que rodea el mapa en un meandro, y una cocha (brazo de río abandonado).
+const GRANDE = T.game ? cauce([[-350, -130, 40], [-318, 0, 38], [-285, 110, 38], [-205, 205, 40], [-90, 250, 42], [50, 258, 42], [175, 222, 40], [262, 130, 38], [300, 20, 38], [330, -130, 40]], 110) : [];
+const COCHA = T.game ? cauce([[92, 150, 7], [84, 122, 10], [98, 92, 11], [130, 80, 11.5], [158, 96, 10], [164, 124, 7]], 40) : [];
+export const AVION = { x: -88, z: 116, rot: 0.55, y: 2.3 }; // donde cayó la cola
+export function avionLocal(x, z) { const c = Math.cos(AVION.rot), s = Math.sin(AVION.rot), dx = x - AVION.x, dz = z - AVION.z; return [dx * c - dz * s, dx * s + dz * c]; }
 export const POOL = { x: 2, z: -21, rx: 25, rz: 8.6 };
 export const FALLS = [{ x: -13.5, w: 1.9, k: 0.55 }, { x: 2, w: 6.0, k: 1 }, { x: 17.5, w: 2.3, k: 0.62 }];
 
-function nearest(x, z) {
-  let b = 1e9, s = RS[0];
-  for (const p of RS) { const d = (x - p.x) ** 2 + (z - p.z) ** 2; if (d < b) { b = d; s = p; } }
+export function nearest(x, z, L = RS) {
+  let b = 1e9, s = L[0];
+  for (const p of L) { const d = (x - p.x) ** 2 + (z - p.z) ** 2; if (d < b) { b = d; s = p; } }
   return { d: Math.sqrt(b) - s.w, s };
 }
 const smin = (a, b, k) => { const h = clamp(0.5 + 0.5 * (b - a) / k); return lerp(b, a, h) - k * h * (1 - h); };
 export function waterD(x, z) {
   const k = Math.hypot((x - POOL.x) / POOL.rx, (z - POOL.z) / POOL.rz), pool = (k - 1) * POOL.rz;
-  return smin(nearest(x, z).d, pool, 4) + fbm2(x * 0.17, z * 0.17, 3) * 1.7 + fbm2(x * 0.7 + 9, z * 0.7, 2) * 0.35;
+  let d = smin(nearest(x, z).d, pool, 4);
+  if (T.game && (z > 60 || Math.abs(x) > 140)) d = Math.min(d, grandeD(x, z), nearest(x, z, COCHA).d);
+  return d + fbm2(x * 0.17, z * 0.17, 3) * 1.7 + fbm2(x * 0.7 + 9, z * 0.7, 2) * 0.35;
 }
+export const grandeD = (x, z) => nearest(x, z, GRANDE).d;
+export const flujoGrande = (x, z) => nearest(x, z, GRANDE);
 
 /* ---------- Pradera ---------- */
 export const CABIN = { x: -11, z: -0.5, rot: 0.38, y: 0.95 };
@@ -34,12 +44,19 @@ export function cabinLocal(x, z) { const c = Math.cos(CABIN.rot), s = Math.sin(C
 export function cliffZ(x) { return -30 + 23 * Math.pow(Math.abs(x - 2) / 62, 2.5); }
 export function height(x, z) {
   const d = waterD(x, z);
-  if (d < 0) return -2.3 * (1 - Math.exp(d * 0.42)) + fbm2(x * 0.9, z * 0.9, 2) * 0.12 * clamp(-d);
+  if (d < 0) return -(T.game ? 2.3 + 3.4 * smooth(-5, -20, d) : 2.3) * (1 - Math.exp(d * 0.42)) + fbm2(x * 0.9, z * 0.9, 2) * 0.12 * clamp(-d);
   const bank = 0.95 * (1 - Math.exp(-d * 0.55));
   let h = bank + clamp(d / 5) * (fbm2(x * 0.11 + 3, z * 0.11, 4) * 1.1 + 0.12) + fbm2(x * 0.75, z * 0.75, 2) * 0.13 * clamp(d);
-  const side = Math.max(0, Math.abs(x - 1) - 21) / 26; h += Math.pow(side, 1.5) * 6.5;
-  if (T.game) h += Math.pow(smooth(36, 62, z), 1.3) * 9 * clamp(d / 3); // el juego cierra el sur con una loma
-  const foot = smooth(7, 0, z - cliffZ(x)); h += foot * (1.6 + noise2(x * 0.3, z * 0.3) * 0.9) * clamp(d / 3);
+  const side = Math.max(0, Math.abs(x - 1) - 21) / 26;
+  if (!T.game) h += Math.pow(side, 1.5) * 6.5;
+  else { // el valle se abre al sur y a los lados hacia el monte bajo; al norte lo cierra una barranca
+    h += Math.pow(Math.min(side, 1.6), 1.5) * 6.5 * smooth(118, 64, Math.abs(x)) * smooth(84, 46, z) * clamp(d / 4);
+    const k = Math.max(smooth(44, 74, z), smooth(56, 96, Math.abs(x))) * clamp(d / 7);
+    if (k > 0) h += k * (1.1 + 3.4 * smooth(6, 70, d) * (0.45 + fbm2(x * 0.017 + 5, z * 0.017, 3)) + fbm2(x * 0.06, z * 0.06 + 8, 3) * 1.5);
+    const n = smooth(6, -15, z) * smooth(52, 66, Math.abs(x)) * smooth(2, 40, d); if (n > 0) h = lerp(h, 23 + fbm2(x * 0.05, z * 0.05, 3) * 4, n);
+    if (Math.abs(x - AVION.x) < 34 && Math.abs(z - AVION.z) < 34) { const [ax, az] = avionLocal(x, z); h = lerp(h, AVION.y + fbm2(x * 0.3, z * 0.3, 2) * 0.12 - 0.5 * smooth(2.6, 0.6, Math.abs(ax)) * smooth(4, 14, az) * smooth(30, 22, az), smooth(16, 7, Math.hypot(ax * 1.25, Math.max(0, Math.abs(az - 4) - 13)))); }
+  }
+  const foot = T.game && Math.abs(x) > 62 ? 0 : smooth(7, 0, z - cliffZ(x)); h += foot * (1.6 + noise2(x * 0.3, z * 0.3) * 0.9) * clamp(d / 3);
   const [lx, lz] = cabinLocal(x, z), pad = smooth(7.5, 4.6, Math.hypot(lx, lz * 1.05)); h = lerp(h, CABIN.y, pad * clamp(d / 2));
   return Math.max(h, 0.02);
 }
@@ -129,7 +146,6 @@ function buildRocks(scene) {
   const r = rng(404), mat = rockMat(), V = [1, 2, 3, 4, 5, 6, 7, 8].map((s, i) => rockGeo(s * 7.7, T.name === 'baja' ? 6 : i < 5 ? 12 : 6)), lists = V.map(() => []);
   const add = (x, y, z, s, sq = 0.72) => lists[s > 0.75 ? Math.floor(r() * 5) : 5 + Math.floor(r() * 3)].push(new THREE.Matrix4().compose(vec(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(r.range(-0.25, 0.25), r() * 6.28, r.range(-0.25, 0.25))), vec(s * r.range(0.85, 1.25), s * sq * r.range(0.85, 1.2), s * r.range(0.85, 1.25))));
   for (const [x, z, s] of RIVER_ROCKS) { const h = height(x, z); add(x, Math.max(h * 0.35, -0.55 * s) + s * 0.12, z, s); }
-  if (T.game) for (const [x, z, s] of [[-13.4, 41, 2.6], [-17.6, 41.6, 3], [-21.5, 42.4, 2.4], [-15.6, 43.6, 2.8], [-10.2, 42.4, 2.2]]) add(x, -0.1, z, s, 0.8); // tapón de rocas donde el río sale del mapa
   for (let i = 0; i < 95; i++) { // pie del acantilado
     const x = r.range(-44, 48), z = cliffZ(x) + r.range(1.2, 6.5), s = Math.pow(r(), 1.8) * 1.9 + 0.5; if (FALLS.some((f) => Math.abs(x - f.x) < f.w * 0.8)) continue;
     add(x, Math.max(height(x, z), -0.6) + s * 0.1, z, s, 0.85);
@@ -178,7 +194,7 @@ function buildFlow() {
 
 export async function buildTerrain(scene, tick) {
   const gm = groundMat();
-  const low = new THREE.Mesh(grid(-62, 62, -33, T.game ? 74 : 47, T.ground, (x, z) => { const [lx, lz] = cabinLocal(x, z); return [height(x, z), Math.max(smooth(1.25, 0.35, trailD(x, z) + noise2(x * 1.3, z * 1.3) * 0.3), smooth(5.6, 3.4, Math.hypot(lx, lz)) * 0.8)]; }, (x, z) => z < cliffZ(x) - 3), gm);
+  const low = new THREE.Mesh(grid(-62, 62, -33, 47, T.ground, (x, z) => { const [lx, lz] = cabinLocal(x, z); return [height(x, z), Math.max(smooth(1.25, 0.35, trailD(x, z) + noise2(x * 1.3, z * 1.3) * 0.3), smooth(5.6, 3.4, Math.hypot(lx, lz)) * 0.8)]; }, (x, z) => z < cliffZ(x) - 3), gm);
   low.receiveShadow = true; low.castShadow = true; low.frustumCulled = false; scene.add(low); await tick();
   const up = new THREE.Mesh(grid(-62, 62, 0, 60, 1.6, (x, s) => { const z = rimZ(x) - 5.5 - s; return [plateauY(x, z), 0, z]; }), gm);
   up.geometry.index.array.reverse(); up.geometry.computeVertexNormals(); up.receiveShadow = true; up.frustumCulled = false; scene.add(up);

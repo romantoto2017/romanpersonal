@@ -150,8 +150,8 @@ function grassMat() {
 /* ---------- Siembra ---------- */
 const FR = { tag: 'frac' }, BL = { tag: 'blob' };
 function inst(scene, geo, mat, list, { cast = true, layer = 0, receive = true, tag = null, ...more } = {}) {
-  if (!list.length) return null;
-  const m = depthFor(new THREE.InstancedMesh(geo, mat, list.length)); list.forEach((M, i) => m.setMatrixAt(i, M));
+  if ((!list.length && !more.id) || (T.game && tag === 'blob')) return null; // con id, el juego siembra más de lo mismo fuera del valle
+  const m = depthFor(new THREE.InstancedMesh(geo, mat, Math.max(1, list.length))); list.forEach((M, i) => m.setMatrixAt(i, M));
   m.castShadow = cast; m.receiveShadow = receive; m.frustumCulled = false; m.layers.set(layer); if (tag) m.userData.tag = tag; scene.add(m); if (tag !== 'blob') FIELD.push({ m, list, ...more }); return m;
 }
 const M4 = (x, y, z, s, yaw, tilt = null, sy = 1) => {
@@ -195,11 +195,8 @@ export async function buildPlants(scene, tick) {
     const s = r.sign(), x = s < 0 ? r.range(-50, -23.5) : r.range(24.5, 52), z = r.range(cliffZ(x) + 4, 38); if (spots.some((p) => Math.hypot(p[0] - x, p[1] - z) < 4.2)) continue;
     const far = Math.abs(x) > 31 || z < -8; if (far) { spots.push([x, z]); mids[n % 2].list.push(M4(x, height(x, z) - 0.3, z, r.range(0.8, 1.15), r() * 6.28)); } else sideTree(x, z, Math.floor(r() * 5), r.range(0.72, 1.05)); n++;
   }
-  if (T.game) for (let i = 0; i < 700 && i < T.sideTrees * 6; i++) { // muro sur: sin él se vería el borde del mundo
-    const x = r.range(-46, 48), z = r.range(39.5, 60); if (waterD(x, z) < 1 || spots.some((p) => Math.hypot(p[0] - x, p[1] - z) < 4)) continue; spots.push([x, z]); const k = i % 3 ? mids[i % 2] : trees[i % 5]; k.list.push(M4(x, height(x, z) - 0.3, z, r.range(0.75, 1.1), r() * 6.28));
-  }
   const W = (t) => ({ trunk: t.r0, tall: t.trunk, thin: t.thin }), L = (rows) => ({ leaves: rows }); // rows: filas de vértices por tarjeta
-  for (const t of trees) { inst(scene, t.wood, bark, t.list, { ...FR, ...W(t) }); inst(scene, t.leaves, t.mat, t.list, { ...FR, ...L(3) }); inst(scene, t.blob, blobM, t.list, BL); }
+  for (const [i, t] of trees.entries()) { inst(scene, t.wood, bark, t.list, { ...FR, ...W(t), id: 'm' + i }); inst(scene, t.leaves, t.mat, t.list, { ...FR, ...L(3), id: 'h' + i }); inst(scene, t.blob, blobM, t.list, BL); }
   for (const t of mids) { inst(scene, t.wood, bark, t.list, { ...FR, ...W(t), layer: 1 }); inst(scene, t.leaves, t.mat, t.list, { ...FR, ...L(2) }); inst(scene, t.blob, blobM, t.list, BL); }
   for (const t of fars) { inst(scene, t.wood, bark, t.list, { ...FR, ...W(t), cast: false, layer: 1 }); inst(scene, t.leaves, t.mat, t.list, { ...FR, ...L(2), cast: false, layer: 1 }); inst(scene, t.blob, blobM, t.list, { ...BL, cast: false, layer: 1 }); }
   await tick();
@@ -210,7 +207,7 @@ export async function buildPlants(scene, tick) {
   const pt = (k, x, z, s) => P[k].list.push(M4(x, height(x, z) - 0.1, z, s, r() * 6.28));
   pt(0, -18.0, 1.5, 1.0); pt(2, -16.2, -6.2, 0.95); pt(1, -4.2, 0.2, 0.75); pt(0, 19.0, -6.4, 0.95); pt(2, 20.4, -1.5, 1); pt(1, 15.6, 5.2, 0.9); pt(1, 11.6, 17.6, 0.85); pt(0, 22.2, 12.2, 1.05); pt(1, -14.6, 11.4, 0.9); pt(1, -17.2, 17.0, 1.0);
   for (const m of place(T.palms, () => { const up = r() < 0.4, x = r.range(-40, 42); if (up) { const z = rimZ(x) - r.range(1, 5); if (nearFall(x)) return null; P[r() < 0.5 ? 0 : 1].list.push(M4(x, plateauY(x, z) - 0.3, z, r.range(0.8, 1.2), r() * 6.28)); return 1; } const z = r.range(cliffZ(x) + 3, 34); if (!free(x, z, 0.6) || Math.abs(x) < 13 || nearBridge(x, z) < 5) return null; P[r() < 0.75 ? 1 : 0].list.push(M4(x, height(x, z) - 0.1, z, r.range(0.7, 1.1), r() * 6.28)); return 1; })) void m;
-  for (const p of P) { inst(scene, p.leaves, palmLeaf, p.list); inst(scene, p.wood, palmWood, p.list, { trunk: p.r0, tall: p.trunk }); }
+  for (const [i, p] of P.entries()) { inst(scene, p.leaves, palmLeaf, p.list, { id: 'ph' + i }); inst(scene, p.wood, palmWood, p.list, { trunk: p.r0, tall: p.trunk, id: 'pm' + i }); }
 
   /* Helechos, heliconias, filodendros y arbustos */
   const zone = (x, z, f, o = 0) => noise2(x * f + o, z * f - o);
@@ -222,12 +219,12 @@ export async function buildPlants(scene, tick) {
   const lush = (x, z, d, s) => clamp(0.17 + 0.5 * smooth(5, 0.3, d) + 0.7 * smooth(11, 24, s) + 0.5 * smooth(-10, -20, z) + 0.45 * zone(x, z, 0.14, 4));
   const fernM = foliage(TX.fern, { flat: 0x5f8a36, flip: true, bend: 0.55, trans: 0.95, rough: 0.58 });
   const wet = (l) => { const a = [], b = []; for (const m of l) (waterD(m.elements[12], m.elements[14]) < 3.2 ? a : b).push(m); return [a, b]; };
-  const both = (geo, mat, l) => { const [a, b] = wet(l); inst(scene, geo, mat, a); inst(scene, geo, mat, b, { layer: 1 }); };
+  const both = (geo, mat, l, id) => { const [a, b] = wet(l); inst(scene, geo, mat, a); inst(scene, geo, mat, b, { layer: 1, id }); };
   const split = (l, k) => Array.from({ length: k }, (_, i) => l.filter((_2, j) => j % k === i));
-  const fl = split(ground(T.ferns, 0.55, 1.45, lush), 2); both(fernGeo(5, 13, 6), fernM, fl[0]); both(fernGeo(9, 16, 6), fernM, fl[1]);
+  const fl = split(ground(T.ferns, 0.55, 1.45, lush), 2); both(fernGeo(5, 13, 6), fernM, fl[0], 'f0'); both(fernGeo(9, 16, 6), fernM, fl[1], 'f1');
   const banM = foliage(TX.banana, { flat: 0x5c8a36, flip: true, bend: 0.6, trans: 1.0, rough: 0.42 }), heartM = foliage(TX.heart, { flat: 0x3f6b2f, flip: true, bend: 0.6, trans: 0.7, rough: 0.36 });
-  const bl = split(ground(T.broad, 0.75, 1.5, (x, z, d, s) => lush(x, z, d, s) * smooth(0.1, 0.4, zone(x, z, 0.2, 9)), 0.4), 2); both(bananaGeo(5, 8), banM, bl[0]);
-  both(heartGeo(12, 12), heartM, [...bl[1], ...ground(T.broad, 0.6, 1.25, (x, z, d, s) => lush(x, z, d, s) * smooth(-0.1, 0.35, zone(x, z, 0.24, 31)), 0.1)]); await tick();
+  const bl = split(ground(T.broad, 0.75, 1.5, (x, z, d, s) => lush(x, z, d, s) * smooth(0.1, 0.4, zone(x, z, 0.2, 9)), 0.4), 2); both(bananaGeo(5, 8), banM, bl[0], 'v0');
+  both(heartGeo(12, 12), heartM, [...bl[1], ...ground(T.broad, 0.6, 1.25, (x, z, d, s) => lush(x, z, d, s) * smooth(-0.1, 0.35, zone(x, z, 0.24, 31)), 0.1)], 'v1'); await tick();
   const bushA = foliage(TX.leafA, { flat: 0x47692f, trans: 0.7 }), bushB = foliage(TX.leafB, { flat: 0x5b7f38, trans: 0.8 });
   const bg = [bushGeo(4, 70, 0.95), bushGeo(6, 84, 0.8)], bu = [[], []];
   ground(T.bushes * 0.55, 0.45, 1.5, (x, z, d, s) => clamp(lush(x, z, d, s) - 0.12) * smooth(0, 0.3, zone(x, z, 0.17, 17)), 0.5).forEach((m, i) => bu[i % 2].push(m));
@@ -243,8 +240,8 @@ export async function buildPlants(scene, tick) {
   for (let i = 0; i < T.ferns * 0.35; i++) { const x = r.range(-46, 48); if (FALLS.some((f) => Math.abs(x - f.x) < f.w * 0.55)) continue; rimF.push(M4(x, rimY(x) + 0.15, rimZ(x) - r.range(-0.3, 1.4), r.range(0.7, 1.6), r() * 6.28, vec(0, 1, r.range(0.2, 0.8)).normalize())); }
   // yuyos bajos: tapizan la pradera sin cerrarla
   const cover = ground(T.cover, 0.16, 0.46, (x, z, d, s) => clamp(0.34 + 0.7 * zone(x, z, 0.23, 51) + 0.3 * smooth(4, 0.5, d) + 0.3 * smooth(12, 22, s)));
-  split(cover, 2).forEach((l, i) => inst(scene, bushGeo(40 + i, 22, 1.05), i ? bushA : bushB, l, { layer: 1 }));
-  inst(scene, bg[0], bushA, bu[0]); inst(scene, bg[1], bushB, bu[1]); inst(scene, fernGeo(21, 13, 5), fernM, [...cliffF, ...rimF], { cast: false }); await tick();
+  split(cover, 2).forEach((l, i) => inst(scene, bushGeo(40 + i, 22, 1.05), i ? bushA : bushB, l, { layer: 1, id: 'y' + i }));
+  inst(scene, bg[0], bushA, bu[0], { id: 'b0' }); inst(scene, bg[1], bushB, bu[1], { id: 'b1' }); inst(scene, fernGeo(21, 13, 5), fernM, [...cliffF, ...rimF], { cast: false }); await tick();
 
   /* Lianas y enredaderas del acantilado */
   const vg = new Geo();
@@ -267,7 +264,7 @@ export async function buildPlants(scene, tick) {
     const q = fbm2(x * 0.19 + 7, z * 0.19, 3) + 0.36 - smooth(1.2, 0.3, d) * 0.35 - smooth(18, 27, Math.abs(x)) * 0.25; if (r() > clamp(q * 2.6)) continue;
     const k = q > 0.34 && r() < 0.42 ? 1 : r() < 0.42 ? 2 : 0; gl[k].push(M4(x, height(x, z), z, r.range(0.7, 1.45), r() * 6.28, vec(r.range(-0.15, 0.15), 1, r.range(-0.15, 0.15)).normalize())); n++;
   }
-  G.forEach((g, i) => inst(scene, g, gm, gl[i], { cast: false, layer: 1, pasto: true }));
+  G.forEach((g, i) => inst(scene, g, gm, gl[i], { cast: false, layer: 1, pasto: true, id: 'g' + i }));
 
   /* Hojarasca suelta */
   const lg = new Geo(); { const s = [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]].map(([x, z]) => lg.v(vec(x, Math.abs(x) * 0.25, z), vec(x * 0.5, 1, 0).normalize(), 0.5 + x * 0.5, 0.5 + z, 0, 1)); lg.quad(s[0], s[3], s[2], s[1]); }
@@ -275,5 +272,5 @@ export async function buildPlants(scene, tick) {
     fColor: `vec2 q=vec2((vU.x-.5)*4.,vU.y*2.-1.);if(abs(q.x)>.62*pow(max(1.-q.y*q.y,0.),.8))discard;float md=smoothstep(.07,.0,abs(q.x));
       diffuseColor.rgb=mix(mix(vec3(.12,.06,.025),vec3(.36,.22,.08),fract(vVar*7.)),vec3(.22,.19,.05),step(.8,vVar))*(1.-md*.35);`, fRough: 'roughnessFactor=.62;' });
   const ll = place(T.litter, () => { const x = r.range(-22, 24), z = r.range(-12, 34), d = waterD(x, z); if (d < 0.05) return null; const s = r.range(0.08, 0.2); return M4(x, height(x, z) + 0.012, z, s, r() * 6.28, vec(r.range(-0.3, 0.3), 1, r.range(-0.3, 0.3)).normalize()); });
-  inst(scene, lg.build(), lm, ll, { cast: false, layer: 1 });
+  inst(scene, lg.build(), lm, ll, { cast: false, layer: 1, id: 'l' });
 }

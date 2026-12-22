@@ -19,7 +19,7 @@ vec2 vogel(int i,int n,float phi){float r=sqrt((float(i)+.5)/float(n));float t=f
 C.fog_fragment = '#ifdef USE_FOG\ngl_FragColor.rgb=haze(min(max(gl_FragColor.rgb,0.),vec3(48.)),vW);\n#endif\n';
 
 // Paso 05 · PCSS: busca bloqueadores, estima el ancho de la penumbra y filtra con ese radio.
-export const SHADOW_SPAN = 124, SHADOW_DEPTH = 150;
+export const SHADOW_SPAN = T.game ? 92 : 124, SHADOW_DEPTH = 150; // en el juego la sombra sigue al jugador
 export const PCSS = /* glsl */`
 #ifndef PB
 #define PB ${T.pcss[0]}
@@ -114,7 +114,7 @@ vec3 toV(vec3 n){return normalize((viewMatrix*vec4(n,0.)).xyz);}
 const tx = (t) => ({ tA: { value: t.map }, tN: { value: t.nrm } });
 
 // Lambert no lee el mapa de entorno: sin esto el follaje a la sombra queda negro en calidad baja.
-export const AMB = T.lambert ? 'reflectedLight.indirectDiffuse+=diffuseColor.rgb*mix(vec3(.12,.15,.08),vec3(.78,.86,.80),.5+.5*(vec4(normal,0.)*viewMatrix).y);' : '';
+export const AMB = T.lambert ? 'reflectedLight.indirectDiffuse+=uLuz*diffuseColor.rgb*mix(vec3(.12,.15,.08),vec3(.78,.86,.80),.5+.5*(vec4(normal,0.)*viewMatrix).y);' : '';
 
 /* ---------- Follaje ---------- */
 export const WIND_PARS = 'attribute vec2 aF;varying vec2 vU;varying float vAO;varying float vVar;varying float vHue;\n';

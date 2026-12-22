@@ -48,21 +48,23 @@ export const U = {
   uFogD: u(0.0046),
   uShMap: u(null), uShMat: u(new THREE.Matrix4()),
   uHard: u(0), uSub: u(0), // sombra de borde duro; cámara bajo el agua
+  // Hora del día (el juego los mueve): luz general respecto del mediodía, cenit, nubes, disco del sol y agua turbia bajo la cámara.
+  uLuz: u(new THREE.Vector3(1, 1, 1)), uCenit: u(new THREE.Vector3(0.30, 0.44, 0.60)), uNube: u(new THREE.Vector3(0.92, 0.94, 0.94)), uSol: u(1), uBarro: u(0),
 };
 
 export const GLOB = /* glsl */`
-uniform float uTime,uDisp,uFrac,uAlpha,uTex,uShadow,uRefl,uFlow,uPart,uVol,uGlow,uFogD,uHard,uSub;
-uniform vec3 uSunDir,uSunCol,uFogCol,uFogSun;
+uniform float uTime,uDisp,uFrac,uAlpha,uTex,uShadow,uRefl,uFlow,uPart,uVol,uGlow,uFogD,uHard,uSub,uSol,uBarro;
+uniform vec3 uSunDir,uSunCol,uFogCol,uFogSun,uLuz,uCenit,uNube;
 `;
 
 // Niebla exponencial con altura; simétrica respecto del agua para que el reflejo use la misma bruma.
 export const FOG = /* glsl */`
 vec3 hazeCol(vec3 rd){
   float s=max(dot(rd,uSunDir),0.);
-  return mix(mix(uFogCol,uFogSun,.16*s+.5*pow(s,7.)),vec3(.055,.120,.078)*(.55+.9*max(rd.y,0.)),uSub);
+  return mix(mix(uFogCol,uFogSun,.16*s+.5*pow(s,7.)),mix(vec3(.055,.120,.078),vec3(.105,.062,.026),uBarro)*uLuz*(.55+.9*max(rd.y,0.)),uSub);
 }
 float hazeT(vec3 wp){
-  float d=distance(wp,cameraPosition);if(uSub>.5)return exp(-d*.30);
+  float d=distance(wp,cameraPosition);if(uSub>.5)return exp(-d*mix(.30,1.15,uBarro));
   float my=.5*(abs(cameraPosition.y)+max(wp.y,0.));
   float e=max(d-9.,0.);return exp(-e*pow(e*.0165,3.)*uFogD*(1.-.22*uVol)*(.7+.6*exp(-my*.05)));
 }
