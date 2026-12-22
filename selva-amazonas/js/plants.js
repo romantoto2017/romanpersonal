@@ -1,9 +1,9 @@
 // Vegetación: árboles fractales (paso 02), tarjetas de hojas (paso 03) y siembra de la maleza.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { T, Geo, tube, rng, noise2, fbm2, clamp, lerp, smooth, vec } from './core.js';
+import { T, FIELD, Geo, tube, rng, noise2, fbm2, clamp, lerp, smooth, vec } from './core.js';
 import { TX } from './bake.js';
-import { foliage, barkMat, makeMat, depthMat, depthFor, WIND, WIND_PARS } from './materials.js';
+import { foliage, barkMat, makeMat, depthMat, depthFor, WIND, WIND_PARS, AMB } from './materials.js';
 import { height, waterD, trailD, cabinLocal, cliffAt, rimZ, rimY, plateauY, cliffZ, FALLS, BRIDGE } from './terrain.js';
 
 const UP = vec(0, 1, 0), _a = vec(), _b = vec(), _c = vec(), _q = new THREE.Quaternion(), _e = new THREE.Euler();
@@ -11,7 +11,7 @@ const GROW = 'transformed*=max(uFrac*(2.-uFrac),.0001);', SHRINK = 'transformed*
 
 /* ---------- Paso 02 · ramas que se dividen en ramas ---------- */
 function growTree(seed, o) {
-  const r = rng(seed), wood = new Geo(), tips = [], clumps = [];
+  const r = rng(seed), wood = new Geo(), thin = new Geo(), tips = [], clumps = []; // thin: madera de lejos
   const D = o.depth;
   const rec = (p0, dir0, len, rad, d, clump) => {
     if (d === D - 3 || (!clump && d >= D - 3)) clumps.push(clump = { c: vec(), n: 0, R: 0.01, hue: r() }); // cada rama grande lleva su propio penacho
@@ -26,6 +26,7 @@ function growTree(seed, o) {
       if (d === 0) R *= 1 + o.buttress * Math.exp(-t * 11) * (0.35 + 0.9 * Math.pow(0.5 + 0.5 * Math.cos(th * 5 + ph), 3));
       return R;
     }, sides, { uScale: d === 0 ? 2 : 1, vScale: 0.42, flex: (i) => d * 0.0025 * (i / segs), ao: () => (d === 0 ? 0.8 : 0.62) });
+    if (T.game && d < 3) tube(thin, [pts[0], pts[segs]], (i) => (i ? r1 : rad), 5, { uScale: d === 0 ? 2 : 1, vScale: 0.42, ao: () => 0.7 });
     if (d >= D - 1) for (let i = d === D ? 0 : segs - 1; i <= segs; i++) { tips.push({ p: pts[i].clone(), d: dir.clone(), g: clump }); clump.c.add(pts[i]); clump.n++; }
     if (d >= D) return;
     const n = d === 0 ? 4 : r() < 0.42 ? 3 : 2, az = r() * 6.28;
@@ -70,7 +71,7 @@ function growTree(seed, o) {
   push(tr, [0.17, 0.125, 0.085]);
   for (let i = 0; i < 8; i++) { const t = tips[Math.floor(r() * tips.length)].p, R = ex * r.range(0.36, 0.5), s = new THREE.IcosahedronGeometry(R, 2); s.scale(1, 0.72, 1); s.translate(lerp(cen.x, t.x, 0.62), lerp(cen.y, t.y, 0.6), lerp(cen.z, t.z, 0.62)); const g = s.index ? s : s.setIndex([...Array(s.attributes.position.count).keys()]); parts.push(g); push(g, [0.075, 0.135, 0.045]); }
   const blob = mergeGeometries(parts); blob.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  return { wood: wood.build(), leaves: leaves.build(), blob, top: cen.y + ey };
+  return { r0: o.r0, trunk: o.trunk, thin: T.game && thin.build(), wood: wood.build(), leaves: leaves.build(), blob, top: cen.y + ey };
 }
 
 /* ---------- Tiras arqueadas: helechos, palmas, heliconias ---------- */
@@ -103,7 +104,7 @@ function palmGeo(seed, H, n, L) {
   tube(w, pts, (i, th) => (0.055 + 0.016 * H) * (1 + 0.6 * Math.exp(-i * 1.2)) * (1 - i * 0.03) * (1 + 0.05 * Math.sin(i * 40)), 9, { uScale: 1, vScale: 0.9, flex: (i) => 0.0006 * i * i });
   const top = pts[10];
   for (let i = 0; i < n; i++) { const t = i / n; frond(g, { base: top, az: i * 2.4 + r.range(-0.2, 0.2), el: lerp(1.25, -0.1, t) + r.range(-0.1, 0.1), L: L * r.range(0.85, 1.1), W: L * 0.42, droop: r.range(1.1, 1.8), fold: 0.32, segs: 9, flex: 0.1, ao0: 0.45 + 0.2 * (1 - t), twist: r.range(-0.5, 0.5) }); }
-  return { leaves: g.build(), wood: w.build() };
+  return { leaves: g.build(), wood: w.build(), r0: 0.055 + 0.016 * H, trunk: H };
 }
 function bananaGeo(seed, n) {
   const r = rng(seed), g = new Geo();
@@ -142,16 +143,16 @@ function grassMat() {
       diffuseColor.rgb=mix(vec3(.12,.17,.06),mix(gA,gB,vU.y*vU.y*.35+vU.y*.65)*(.88+.24*vU.x),uTex);`,
     fNormal: 'normal=normalize(vNormal);', fRough: 'roughnessFactor=mix(1.,.6,uTex);',
     trans: 'reflectedLight.directDiffuse+=directLight.color*diffuseColor.rgb*vec3(1.2,1.2,.5)*(.12+.5*pow(max(dot(-geometryViewDir,directLight.direction),0.),2.))*uTex*vU.y;',
-    fAO: `reflectedLight.indirectDiffuse*=.25+.75*vU.y;reflectedLight.directDiffuse*=.5+.5*vU.y;${T.lambert ? '' : 'reflectedLight.indirectSpecular*=.35*vU.y;'}`,
+    fAO: `${AMB}reflectedLight.indirectDiffuse*=.25+.75*vU.y;reflectedLight.directDiffuse*=.5+.5*vU.y;${T.lambert ? '' : 'reflectedLight.indirectSpecular*=.35*vU.y;'}`,
   });
 }
 
 /* ---------- Siembra ---------- */
 const FR = { tag: 'frac' }, BL = { tag: 'blob' };
-function inst(scene, geo, mat, list, { cast = true, layer = 0, receive = true, tag = null } = {}) {
+function inst(scene, geo, mat, list, { cast = true, layer = 0, receive = true, tag = null, ...more } = {}) {
   if (!list.length) return null;
   const m = depthFor(new THREE.InstancedMesh(geo, mat, list.length)); list.forEach((M, i) => m.setMatrixAt(i, M));
-  m.castShadow = cast; m.receiveShadow = receive; m.frustumCulled = false; m.layers.set(layer); if (tag) m.userData.tag = tag; scene.add(m); return m;
+  m.castShadow = cast; m.receiveShadow = receive; m.frustumCulled = false; m.layers.set(layer); if (tag) m.userData.tag = tag; scene.add(m); if (tag !== 'blob') FIELD.push({ m, list, ...more }); return m;
 }
 const M4 = (x, y, z, s, yaw, tilt = null, sy = 1) => {
   _q.setFromEuler(_e.set(0, yaw, 0)); if (tilt) _q.premultiply(new THREE.Quaternion().setFromUnitVectors(UP, tilt));
@@ -194,9 +195,13 @@ export async function buildPlants(scene, tick) {
     const s = r.sign(), x = s < 0 ? r.range(-50, -23.5) : r.range(24.5, 52), z = r.range(cliffZ(x) + 4, 38); if (spots.some((p) => Math.hypot(p[0] - x, p[1] - z) < 4.2)) continue;
     const far = Math.abs(x) > 31 || z < -8; if (far) { spots.push([x, z]); mids[n % 2].list.push(M4(x, height(x, z) - 0.3, z, r.range(0.8, 1.15), r() * 6.28)); } else sideTree(x, z, Math.floor(r() * 5), r.range(0.72, 1.05)); n++;
   }
-  for (const t of trees) { inst(scene, t.wood, bark, t.list, FR); inst(scene, t.leaves, t.mat, t.list, FR); inst(scene, t.blob, blobM, t.list, BL); }
-  for (const t of mids) { inst(scene, t.wood, bark, t.list, { ...FR, layer: 1 }); inst(scene, t.leaves, t.mat, t.list, FR); inst(scene, t.blob, blobM, t.list, BL); }
-  for (const t of fars) { inst(scene, t.wood, bark, t.list, { ...FR, cast: false, layer: 1 }); inst(scene, t.leaves, t.mat, t.list, { ...FR, cast: false, layer: 1 }); inst(scene, t.blob, blobM, t.list, { ...BL, cast: false, layer: 1 }); }
+  if (T.game) for (let i = 0; i < 700 && i < T.sideTrees * 6; i++) { // muro sur: sin él se vería el borde del mundo
+    const x = r.range(-46, 48), z = r.range(39.5, 60); if (waterD(x, z) < 1 || spots.some((p) => Math.hypot(p[0] - x, p[1] - z) < 4)) continue; spots.push([x, z]); const k = i % 3 ? mids[i % 2] : trees[i % 5]; k.list.push(M4(x, height(x, z) - 0.3, z, r.range(0.75, 1.1), r() * 6.28));
+  }
+  const W = (t) => ({ trunk: t.r0, tall: t.trunk, thin: t.thin }), L = (rows) => ({ leaves: rows }); // rows: filas de vértices por tarjeta
+  for (const t of trees) { inst(scene, t.wood, bark, t.list, { ...FR, ...W(t) }); inst(scene, t.leaves, t.mat, t.list, { ...FR, ...L(3) }); inst(scene, t.blob, blobM, t.list, BL); }
+  for (const t of mids) { inst(scene, t.wood, bark, t.list, { ...FR, ...W(t), layer: 1 }); inst(scene, t.leaves, t.mat, t.list, { ...FR, ...L(2) }); inst(scene, t.blob, blobM, t.list, BL); }
+  for (const t of fars) { inst(scene, t.wood, bark, t.list, { ...FR, ...W(t), cast: false, layer: 1 }); inst(scene, t.leaves, t.mat, t.list, { ...FR, ...L(2), cast: false, layer: 1 }); inst(scene, t.blob, blobM, t.list, { ...BL, cast: false, layer: 1 }); }
   await tick();
 
   /* Palmeras */
@@ -205,7 +210,7 @@ export async function buildPlants(scene, tick) {
   const pt = (k, x, z, s) => P[k].list.push(M4(x, height(x, z) - 0.1, z, s, r() * 6.28));
   pt(0, -18.0, 1.5, 1.0); pt(2, -16.2, -6.2, 0.95); pt(1, -4.2, 0.2, 0.75); pt(0, 19.0, -6.4, 0.95); pt(2, 20.4, -1.5, 1); pt(1, 15.6, 5.2, 0.9); pt(1, 11.6, 17.6, 0.85); pt(0, 22.2, 12.2, 1.05); pt(1, -14.6, 11.4, 0.9); pt(1, -17.2, 17.0, 1.0);
   for (const m of place(T.palms, () => { const up = r() < 0.4, x = r.range(-40, 42); if (up) { const z = rimZ(x) - r.range(1, 5); if (nearFall(x)) return null; P[r() < 0.5 ? 0 : 1].list.push(M4(x, plateauY(x, z) - 0.3, z, r.range(0.8, 1.2), r() * 6.28)); return 1; } const z = r.range(cliffZ(x) + 3, 34); if (!free(x, z, 0.6) || Math.abs(x) < 13 || nearBridge(x, z) < 5) return null; P[r() < 0.75 ? 1 : 0].list.push(M4(x, height(x, z) - 0.1, z, r.range(0.7, 1.1), r() * 6.28)); return 1; })) void m;
-  for (const p of P) { inst(scene, p.leaves, palmLeaf, p.list); inst(scene, p.wood, palmWood, p.list); }
+  for (const p of P) { inst(scene, p.leaves, palmLeaf, p.list); inst(scene, p.wood, palmWood, p.list, { trunk: p.r0, tall: p.trunk }); }
 
   /* Helechos, heliconias, filodendros y arbustos */
   const zone = (x, z, f, o = 0) => noise2(x * f + o, z * f - o);
@@ -262,7 +267,7 @@ export async function buildPlants(scene, tick) {
     const q = fbm2(x * 0.19 + 7, z * 0.19, 3) + 0.36 - smooth(1.2, 0.3, d) * 0.35 - smooth(18, 27, Math.abs(x)) * 0.25; if (r() > clamp(q * 2.6)) continue;
     const k = q > 0.34 && r() < 0.42 ? 1 : r() < 0.42 ? 2 : 0; gl[k].push(M4(x, height(x, z), z, r.range(0.7, 1.45), r() * 6.28, vec(r.range(-0.15, 0.15), 1, r.range(-0.15, 0.15)).normalize())); n++;
   }
-  G.forEach((g, i) => inst(scene, g, gm, gl[i], { cast: false, layer: 1 }));
+  G.forEach((g, i) => inst(scene, g, gm, gl[i], { cast: false, layer: 1, pasto: true }));
 
   /* Hojarasca suelta */
   const lg = new Geo(); { const s = [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]].map(([x, z]) => lg.v(vec(x, Math.abs(x) * 0.25, z), vec(x * 0.5, 1, 0).normalize(), 0.5 + x * 0.5, 0.5 + z, 0, 1)); lg.quad(s[0], s[3], s[2], s[1]); }

@@ -1,7 +1,7 @@
 // Relieve: cauce, pradera, acantilado, meseta, rocas y mapa de flujo del agua.
 import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { T, rng, noise2, fbm2, fbm3, facets3, clamp, lerp, smooth, vec } from './core.js';
+import { T, FIELD, rng, noise2, fbm2, fbm3, facets3, clamp, lerp, smooth, vec } from './core.js';
 import { bakeCliff } from './bake.js';
 import { cliffMat, groundMat, rockMat, depthFor } from './materials.js';
 
@@ -38,6 +38,7 @@ export function height(x, z) {
   const bank = 0.95 * (1 - Math.exp(-d * 0.55));
   let h = bank + clamp(d / 5) * (fbm2(x * 0.11 + 3, z * 0.11, 4) * 1.1 + 0.12) + fbm2(x * 0.75, z * 0.75, 2) * 0.13 * clamp(d);
   const side = Math.max(0, Math.abs(x - 1) - 21) / 26; h += Math.pow(side, 1.5) * 6.5;
+  if (T.game) h += Math.pow(smooth(36, 62, z), 1.3) * 9 * clamp(d / 3); // el juego cierra el sur con una loma
   const foot = smooth(7, 0, z - cliffZ(x)); h += foot * (1.6 + noise2(x * 0.3, z * 0.3) * 0.9) * clamp(d / 3);
   const [lx, lz] = cabinLocal(x, z), pad = smooth(7.5, 4.6, Math.hypot(lx, lz * 1.05)); h = lerp(h, CABIN.y, pad * clamp(d / 2));
   return Math.max(h, 0.02);
@@ -128,6 +129,7 @@ function buildRocks(scene) {
   const r = rng(404), mat = rockMat(), V = [1, 2, 3, 4, 5, 6, 7, 8].map((s, i) => rockGeo(s * 7.7, T.name === 'baja' ? 6 : i < 5 ? 12 : 6)), lists = V.map(() => []);
   const add = (x, y, z, s, sq = 0.72) => lists[s > 0.75 ? Math.floor(r() * 5) : 5 + Math.floor(r() * 3)].push(new THREE.Matrix4().compose(vec(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(r.range(-0.25, 0.25), r() * 6.28, r.range(-0.25, 0.25))), vec(s * r.range(0.85, 1.25), s * sq * r.range(0.85, 1.2), s * r.range(0.85, 1.25))));
   for (const [x, z, s] of RIVER_ROCKS) { const h = height(x, z); add(x, Math.max(h * 0.35, -0.55 * s) + s * 0.12, z, s); }
+  if (T.game) for (const [x, z, s] of [[-13.4, 41, 2.6], [-17.6, 41.6, 3], [-21.5, 42.4, 2.4], [-15.6, 43.6, 2.8], [-10.2, 42.4, 2.2]]) add(x, -0.1, z, s, 0.8); // tapón de rocas donde el río sale del mapa
   for (let i = 0; i < 95; i++) { // pie del acantilado
     const x = r.range(-44, 48), z = cliffZ(x) + r.range(1.2, 6.5), s = Math.pow(r(), 1.8) * 1.9 + 0.5; if (FALLS.some((f) => Math.abs(x - f.x) < f.w * 0.8)) continue;
     add(x, Math.max(height(x, z), -0.6) + s * 0.1, z, s, 0.85);
@@ -137,14 +139,14 @@ function buildRocks(scene) {
     if (d < -0.4 || (d > 2.4 && r() < 0.965) || trailD(x, z) < 1.3 || Math.hypot(lx, lz) < 6.3) continue;
     const s = 0.16 + Math.pow(r(), 2.6) * 1.0; add(x, height(x, z) + s * 0.12, z, s); k++;
   }
-  V.forEach((g, i) => { const m = depthFor(new THREE.InstancedMesh(g, mat, lists[i].length)); lists[i].forEach((M, k) => m.setMatrixAt(k, M)); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; scene.add(m); });
+  V.forEach((g, i) => { const m = depthFor(new THREE.InstancedMesh(g, mat, lists[i].length)); lists[i].forEach((M, k) => m.setMatrixAt(k, M)); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; scene.add(m); FIELD.push({ m, list: lists[i], rock: true }); });
   // guijarros
-  const pg = rockGeo(3.1, 1), pb = new THREE.InstancedMesh(pg, mat, T.pebbles), M = new THREE.Matrix4(), q = new THREE.Quaternion(); let k = 0;
+  const pg = rockGeo(3.1, 1), small = [], pb = new THREE.InstancedMesh(pg, mat, T.pebbles), M = new THREE.Matrix4(), q = new THREE.Quaternion(); let k = 0;
   for (let i = 0; i < 90000 && k < T.pebbles; i++) {
     const x = r.range(-26, 26), z = r.range(-18, 38), d = waterD(x, z); if (d < -0.7 || d > 1.5 * r() + 0.2 || noise2(x * 0.35, z * 0.35) < -0.15) continue;
-    const s = 0.035 + Math.pow(r(), 3) * 0.17; q.setFromEuler(new THREE.Euler(0, r() * 6.28, 0)); M.compose(vec(x, height(x, z) + s * 0.15, z), q, vec(s * r.range(0.8, 1.4), s * 0.6, s)); pb.setMatrixAt(k++, M);
+    const s = 0.035 + Math.pow(r(), 3) * 0.17; q.setFromEuler(new THREE.Euler(0, r() * 6.28, 0)); M.compose(vec(x, height(x, z) + s * 0.15, z), q, vec(s * r.range(0.8, 1.4), s * 0.6, s)); pb.setMatrixAt(k++, M); small.push(M.clone());
   }
-  pb.count = k; pb.receiveShadow = true; pb.frustumCulled = false; pb.layers.set(1); scene.add(pb);
+  pb.count = k; pb.receiveShadow = true; pb.frustumCulled = false; pb.layers.set(1); scene.add(pb); FIELD.push({ m: pb, list: small });
 }
 
 /* ---------- Paso 08 · mapa de flujo ---------- */
@@ -176,11 +178,11 @@ function buildFlow() {
 
 export async function buildTerrain(scene, tick) {
   const gm = groundMat();
-  const low = new THREE.Mesh(grid(-62, 62, -33, 47, T.ground, (x, z) => { const [lx, lz] = cabinLocal(x, z); return [height(x, z), Math.max(smooth(1.25, 0.35, trailD(x, z) + noise2(x * 1.3, z * 1.3) * 0.3), smooth(5.6, 3.4, Math.hypot(lx, lz)) * 0.8)]; }, (x, z) => z < cliffZ(x) - 3), gm);
+  const low = new THREE.Mesh(grid(-62, 62, -33, T.game ? 74 : 47, T.ground, (x, z) => { const [lx, lz] = cabinLocal(x, z); return [height(x, z), Math.max(smooth(1.25, 0.35, trailD(x, z) + noise2(x * 1.3, z * 1.3) * 0.3), smooth(5.6, 3.4, Math.hypot(lx, lz)) * 0.8)]; }, (x, z) => z < cliffZ(x) - 3), gm);
   low.receiveShadow = true; low.castShadow = true; low.frustumCulled = false; scene.add(low); await tick();
   const up = new THREE.Mesh(grid(-62, 62, 0, 60, 1.6, (x, s) => { const z = rimZ(x) - 5.5 - s; return [plateauY(x, z), 0, z]; }), gm);
   up.geometry.index.array.reverse(); up.geometry.computeVertexNormals(); up.receiveShadow = true; up.frustumCulled = false; scene.add(up);
-  scene.add(buildCliff()); await tick();
+  const cliff = buildCliff(); scene.add(cliff); await tick();
   buildRocks(scene); await tick();
-  return { flow: buildFlow() };
+  return { flow: buildFlow(), low, up, cliff };
 }

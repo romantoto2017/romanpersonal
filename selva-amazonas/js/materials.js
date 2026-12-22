@@ -27,6 +27,8 @@ export const PCSS = /* glsl */`
 #endif
 float pcss(sampler2D m,vec3 c,float bias,float texel,float phi){
   float zR=c.z+bias,zz=0.,nb=0.;
+  if(uHard>.5){vec2 q=c.xy/texel-.5,f=fract(q);q=(floor(q)+.5)*texel;float r=zR-.0004;
+    return mix(mix(step(r,texture2D(m,q).r),step(r,texture2D(m,q+vec2(texel,0.)).r),f.x),mix(step(r,texture2D(m,q+vec2(0.,texel)).r),step(r,texture2D(m,q+texel).r),f.x),f.y);}
   const float S=1.5/${SHADOW_SPAN.toFixed(1)};
   for(int i=0;i<PB;i++){float d=texture2D(m,c.xy+vogel(i,PB,phi)*S).r;if(d<zR-.0004){zz+=d;nb+=1.;}}
   if(nb<.5)return 1.;
@@ -111,6 +113,9 @@ vec3 toV(vec3 n){return normalize((viewMatrix*vec4(n,0.)).xyz);}
 `;
 const tx = (t) => ({ tA: { value: t.map }, tN: { value: t.nrm } });
 
+// Lambert no lee el mapa de entorno: sin esto el follaje a la sombra queda negro en calidad baja.
+export const AMB = T.lambert ? 'reflectedLight.indirectDiffuse+=diffuseColor.rgb*mix(vec3(.12,.15,.08),vec3(.78,.86,.80),.5+.5*(vec4(normal,0.)*viewMatrix).y);' : '';
+
 /* ---------- Follaje ---------- */
 export const WIND_PARS = 'attribute vec2 aF;varying vec2 vU;varying float vAO;varying float vVar;varying float vHue;\n';
 export const WIND = /* glsl */`
@@ -158,7 +163,7 @@ export function foliage(tex, { flat = 0x4f6f38, tint = [1, 1, 1], rough = 0.62, 
     fRough: `roughnessFactor=mix(1.,${rough.toFixed(2)}+.12*(1.-vVar),uAlpha);`,
     trans: /* glsl */`{ vec3 L=directLight.direction;float t=max(dot(-normal,L)*.6+.4,0.)*.55+pow(max(dot(-geometryViewDir,L),0.),3.)*.9;
       reflectedLight.directDiffuse+=directLight.color*diffuseColor.rgb*vec3(1.25,1.25,.45)*t*${(trans / Math.PI).toFixed(3)}*uAlpha*(.35+.65*vAO); }`,
-    fAO: `{ float o=mix(1.,vAO,.86);reflectedLight.indirectDiffuse*=o*1.12;reflectedLight.directDiffuse*=mix(1.,vAO,.35);
+    fAO: `${AMB}{ float o=mix(1.,vAO,.86);reflectedLight.indirectDiffuse*=o*1.12;reflectedLight.directDiffuse*=mix(1.,vAO,.35);
       ${T.lambert ? '' : 'reflectedLight.indirectSpecular*=o*o*.32;'} }`,
   });
   m.userData.depth = depthMat({ vPars: WIND_PARS, vPos, map: tex.map });
@@ -212,12 +217,14 @@ export function cliffMat(dim, amp) {
       float wt=clamp(near*1.1+cl.w*.55*(1.-vTop)-.15,0.,1.);
       float ms=clamp(smoothstep(.42,.85,cl.z*.62+nW.y*.62+(zz-.5)*.6)+vTop,0.,1.)*(1.-near*.35);
       vec3 rc=tri(tA,rp,rw).rgb*mix(vec3(.86,.93,.98),vec3(1.12,1.02,.86),zz);
+      float dn=${T.game ? 'smoothstep(6.,1.2,distance(vW,cameraPosition))' : '0.'}; // grano fino solo de cerca: en el juego se trepa a medio metro de la roca
+      if(dn>.01)rc*=mix(vec3(1.),clamp(tri(tA,rp*4.3+.37,rw).rgb*3.4,.45,1.7),dn*.75);
       rc=mix(rc,rc*vec3(.62,.70,.46),smoothstep(.35,.8,cl.z)*.6);
       rc=mossOn(rc,vW,rw,ms*.95);
       rc*=mix(1.,mix(.35,1.,cl.y),uDisp)*mix(1.,.46,wt*(1.-ms*.6));
       diffuseColor.rgb=mix(vec3(.25,.245,.225)*mix(1.,mix(.45,1.05,cl.y),uDisp),rc,uTex);`,
     fRough: 'roughnessFactor=mix(1.,mix(mix(tri(tN,rp,rw).w,.97,ms),.30,wt*(1.-ms)),uTex);',
-    fNormal: '{ vec3 k=triN(tN,rp,rw,nW,1.0*(1.-ms*.6));k=triN(tMN,vW*.9,rw,k,ms*.9);normal=toV(mix(nW,k,uTex)); }',
+    fNormal: '{ vec3 k=triN(tN,rp,rw,nW,1.0*(1.-ms*.6));if(dn>.01)k=triN(tN,rp*4.3+.37,rw,k,dn);k=triN(tMN,vW*.9,rw,k,ms*.9);normal=toV(mix(nW,k,uTex)); }',
     fAO: /* glsl */`{ float o=mix(1.,mix(.35,1.,cl.y),uDisp);reflectedLight.indirectDiffuse*=o;reflectedLight.indirectSpecular*=o*.8; }`,
   });
   m.userData.depth = depthMat({ vPars: 'attribute vec2 aF;\n' + cliffPars, vPos: cliffPos, side: THREE.DoubleSide, defines });

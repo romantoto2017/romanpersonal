@@ -17,12 +17,12 @@ float sunAt(vec3 p){vec4 c=uShMat*vec4(p,1.);if(c.x<0.||c.x>1.||c.y<0.||c.y>1.)r
 export function buildWater(scene, flow) {
   const refl = new THREE.WebGLRenderTarget(16, 16, { type: THREE.HalfFloatType, samples: T.msaa ? 2 : 0 });
   const mat = new THREE.ShaderMaterial({
-    transparent: true,
-    uniforms: { ...U, tR: { value: refl.texture }, uTM: { value: new THREE.Matrix4() }, tF: { value: flow }, tW: { value: TX.water }, tZ: { value: TX.noise },
+    transparent: true, side: T.game ? THREE.DoubleSide : THREE.FrontSide,
+    uniforms: { ...U, tE: { value: null }, uCube: { value: 0 }, tR: { value: refl.texture }, uTM: { value: new THREE.Matrix4() }, tF: { value: flow }, tW: { value: TX.water }, tZ: { value: TX.noise },
       uO: { value: new THREE.Vector4(FLOW.x0, FLOW.z0, FLOW.sx, FLOW.sz) } },
     vertexShader: GLOB + 'uniform mat4 uTM;varying vec4 vR;varying vec3 vW;void main(){vec4 p=modelMatrix*vec4(position,1.);vW=p.xyz;vR=uTM*p;gl_Position=projectionMatrix*viewMatrix*p;}',
     fragmentShader: GLOB + 'varying vec3 vW;varying vec4 vR;' + FOG + SUN1 + /* glsl */`
-      uniform sampler2D tR,tF,tW,tZ;uniform vec4 uO;
+      uniform sampler2D tR,tF,tW,tZ;uniform vec4 uO;uniform samplerCube tE;uniform float uCube;
       void main(){
         vec4 f=texture2D(tF,(vW.xz-uO.xy)/uO.zw);float depth=f.w;if(depth<-.10)discard;
         vec2 fl=f.xy;float sp=length(fl),d=distance(cameraPosition,vW);vec3 V=(cameraPosition-vW)/d;
@@ -40,6 +40,8 @@ export function buildWater(scene, flow) {
         vec3 rf=texture2D(tR,clamp(ruv,.002,.998)).rgb;
         rf+=.55*texture2D(tR,clamp(ruv+vec2(.0015,.006),.002,.998)).rgb;rf/=1.55;
         vec3 flatR=mix(vec3(.17,.27,.27),hazeCol(reflect(-V,N))*.75,.35);
+        // sin reflejo planar: mapa de entorno capturado una vez, corregido por la posición
+        if(uCube>.5){vec3 q=reflect(-V,normalize(mix(vec3(0.,1.,0.),N,.7)));q.y=abs(q.y)+.02;flatR=textureCube(tE,(vW-vec3(4.,0.,-6.))*.035+q).rgb*.92;}
         rf=mix(flatR,rf,uRefl);
         // cuerpo del agua
         float dp=max(depth,0.),path=dp/max(V.y,.28);
@@ -59,6 +61,8 @@ export function buildWater(scene, flow) {
         c=mix(c,fc,fo*.92);alpha=max(max(alpha,Fm),fo);
         alpha=mix(max(alpha,.82*smoothstep(-.02,.1,depth)),alpha,max(uTex,uRefl));
         c=mix(mix(vec3(.11,.22,.22),c,.35),c,max(uRefl,uFlow));
+        if(!gl_FrontFacing){ // desde abajo: ventana de Snell
+          float up=abs(V.y)+dot(rip,vec2(.10));c=mix(vec3(.020,.085,.066),vec3(.62,.86,.74)*(.45+.75*su),smoothstep(.58,.80,up));alpha=.94;}
         gl_FragColor=vec4(haze(c,vW),clamp(alpha,0.,1.));
       }`,
   });

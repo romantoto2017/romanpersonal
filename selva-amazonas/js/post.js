@@ -143,17 +143,18 @@ export class Post {
       const v = this.vol.uniforms; v.tZ.value = TX.noise; v.uCam.value.copy(camera.position); v.uVI.value.copy(camera.matrixWorld); this.pass(this.vol, this.volA); const b = this.blurV.uniforms;
       b.tA.value = this.volA.texture; b.uDir.value.set(hx, 0); this.pass(this.blurV, this.volB); b.tA.value = this.volB.texture; b.uDir.value.set(0, hy); this.pass(this.blurV, this.volA);
     }
-    this.mix.uniforms.tC.value = this.main.texture; this.mix.uniforms.tAO.value = this.aoA.texture; this.mix.uniforms.tV.value = this.volA.texture; this.pass(this.mix, this.comp);
+    const light = !on('uAO') && !on('uVol') && !on('uPart'), src = light ? this.main : this.comp; // sin efectos se ahorra una pasada entera
+    if (!light) { this.mix.uniforms.tC.value = this.main.texture; this.mix.uniforms.tAO.value = this.aoA.texture; this.mix.uniforms.tV.value = this.volA.texture; this.pass(this.mix, this.comp); }
     if (on('uPart')) {
       const p = particles.mat.uniforms; p.tD.value = this.main.depthTexture; p.uPI.value.copy(camera.projectionMatrixInverse); p.uRes.value.set(this.w, this.h);
       r.setRenderTarget(this.comp); const ac = r.autoClear; r.autoClear = false; r.render(particles.scene, camera); r.autoClear = ac;
     }
-    if (on('uGlow')) {
-      let src = this.comp, d = this.down.uniforms; for (let i = 0; i < 6; i++) { d.tA.value = src.texture; d.px.value.set(1 / src.width, 1 / src.height); d.th.value = i ? 0 : 1.35; this.pass(this.down, this.bl[i]); src = this.bl[i]; }
-      const q = this.upm.uniforms; for (let i = 4; i >= 0; i--) { q.tA.value = src.texture; q.tB.value = this.bl[i].texture; q.px.value.set(1 / src.width, 1 / src.height); this.pass(this.upm, this.up[i]); src = this.up[i]; }
+    if (on('uGlow') && T.bloom !== false) {
+      const d = this.down.uniforms; let a = src; for (let i = 0; i < 6; i++) { d.tA.value = a.texture; d.px.value.set(1 / a.width, 1 / a.height); d.th.value = i ? 0 : 1.35; this.pass(this.down, this.bl[i]); a = this.bl[i]; }
+      const q = this.upm.uniforms; for (let i = 4; i >= 0; i--) { q.tA.value = a.texture; q.tB.value = this.bl[i].texture; q.px.value.set(1 / a.width, 1 / a.height); this.pass(this.upm, this.up[i]); a = this.up[i]; }
       this.out.uniforms.tB.value = this.up[0].texture;
     }
-    this.out.uniforms.tC.value = this.comp.texture; this.pass(this.out, null);
+    this.out.uniforms.tC.value = src.texture; this.pass(this.out, null);
   }
 }
 

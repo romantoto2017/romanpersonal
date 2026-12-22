@@ -31,7 +31,9 @@ export function pickTier() {
   return { name, ...TIERS[name] };
 }
 
-export const T = pickTier();
+// El juego (amazonical/) define SELVA antes de cargar para pisar la calidad y cerrar el mapa.
+export const T = { ...pickTier(), ...globalThis.SELVA };
+export const FIELD = []; // instancias sembradas, para que el juego las recorte por distancia
 
 // Un uniform por técnica (0 = apagada, 1 = encendida). Se comparten por referencia entre todos los materiales.
 const u = (value) => ({ value });
@@ -45,10 +47,11 @@ export const U = {
   uFogSun: u(new THREE.Color(1.75, 1.50, 1.12)),
   uFogD: u(0.0046),
   uShMap: u(null), uShMat: u(new THREE.Matrix4()),
+  uHard: u(0), uSub: u(0), // sombra de borde duro; cámara bajo el agua
 };
 
 export const GLOB = /* glsl */`
-uniform float uTime,uDisp,uFrac,uAlpha,uTex,uShadow,uRefl,uFlow,uPart,uVol,uGlow,uFogD;
+uniform float uTime,uDisp,uFrac,uAlpha,uTex,uShadow,uRefl,uFlow,uPart,uVol,uGlow,uFogD,uHard,uSub;
 uniform vec3 uSunDir,uSunCol,uFogCol,uFogSun;
 `;
 
@@ -56,10 +59,10 @@ uniform vec3 uSunDir,uSunCol,uFogCol,uFogSun;
 export const FOG = /* glsl */`
 vec3 hazeCol(vec3 rd){
   float s=max(dot(rd,uSunDir),0.);
-  return mix(uFogCol,uFogSun,.16*s+.5*pow(s,7.));
+  return mix(mix(uFogCol,uFogSun,.16*s+.5*pow(s,7.)),vec3(.055,.120,.078)*(.55+.9*max(rd.y,0.)),uSub);
 }
 float hazeT(vec3 wp){
-  float d=distance(wp,cameraPosition);
+  float d=distance(wp,cameraPosition);if(uSub>.5)return exp(-d*.30);
   float my=.5*(abs(cameraPosition.y)+max(wp.y,0.));
   float e=max(d-9.,0.);return exp(-e*pow(e*.0165,3.)*uFogD*(1.-.22*uVol)*(.7+.6*exp(-my*.05)));
 }
