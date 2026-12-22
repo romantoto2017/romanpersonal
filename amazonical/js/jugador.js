@@ -12,14 +12,15 @@ const suave = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * 
 export class Jugador {
   constructor(mundo, dificultad = 'superviviente') {
     this.m = mundo; this.dif = DIFICULTAD[dificultad] || DIFICULTAD.superviviente;
-    Object.assign(this, { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, modo: 'pie', gacho: false, enPiso: true, ojos: OJOS, fase: 0, ritmo: 0, golpe: 0, sub: false, salud: 100, hambre: 85, sed: 85, energia: 100, agotado: false, tiempo: 0, muerto: null, subida: null, sa: 0, aviso: null });
+    Object.assign(this, { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, modo: 'pie', gacho: false, enPiso: true, ojos: OJOS, fase: 0, ritmo: 0, golpe: 0, sub: false, salud: 100, hambre: 85, sed: 85, energia: 100, descanso: 100, agotado: false, tiempo: 0, muerto: null, subida: null, sa: 0, caida: 0, grave: 0, sangra: false });
     this.ent = { x: 0, y: 0, correr: false, saltar: false, agachar: false, arriba: false };
   }
-  guardar() { const { x, y, z, yaw, pitch, salud, hambre, sed, energia, tiempo } = this; return { x, y, z, yaw, pitch, salud, hambre, sed, energia, tiempo }; }
-  cargar(d) { for (const k of ['x', 'y', 'z', 'yaw', 'pitch', 'salud', 'hambre', 'sed', 'energia', 'tiempo']) if (Number.isFinite(d?.[k])) this[k] = d[k]; this.modo = 'pie'; this.vx = this.vy = this.vz = 0; }
+  guardar() { const { x, y, z, yaw, pitch, salud, hambre, sed, energia, descanso, tiempo } = this; return { x, y, z, yaw, pitch, salud, hambre, sed, energia, descanso, tiempo }; }
+  cargar(d) { for (const k of ['x', 'y', 'z', 'yaw', 'pitch', 'salud', 'hambre', 'sed', 'energia', 'descanso', 'tiempo']) if (Number.isFinite(d?.[k])) this[k] = d[k]; this.modo = 'pie'; this.vx = this.vy = this.vz = 0; }
   // Cambia una barra sin salirse de 0..100
   sumar(k, v) { this[k] = clamp(this[k] + v, 0, 100); }
-  herir(v, causa) { if (this.muerto) return; this.sumar('salud', -v); this.golpe = Math.min(1, this.golpe + v / 30); if (this.salud <= 0) this.muerto = causa; }
+  // grave junta el daño del cuadro: con eso se decide el destello rojo
+  herir(v, causa) { if (this.muerto) return; this.sumar('salud', -v); this.grave += v; this.golpe = Math.min(1, this.golpe + v / 30); if (this.salud <= 0) this.muerto = causa; }
 
   tick(dt) { dt = Math.min(dt, 0.1); while (dt > 1e-5 && !this.muerto) { const h = Math.min(dt, 1 / 60); this.paso(h); dt -= h; } this.ent.saltar = false; }
 
@@ -27,7 +28,7 @@ export class Jugador {
     const e = this.ent, l = Math.hypot(e.x, e.y), k = l > 1 ? 1 / l : 1, s = Math.sin(this.yaw), c = Math.cos(this.yaw);
     // adelante = -Z cuando yaw = 0, igual que la cámara
     const mx = (e.x * c - e.y * s) * k, mz = (-e.x * s - e.y * c) * k, mando = Math.min(1, l);
-    this.tiempo += dt; this.golpe = Math.max(0, this.golpe - dt * 1.6); this.aviso = null; let esfuerzo = 0;
+    this.tiempo += dt; this.golpe = Math.max(0, this.golpe - dt * 1.6); let esfuerzo = 0;
     if (this.modo === 'sube') esfuerzo = this.trepada(dt);
     else if (this.modo === 'pared') esfuerzo = this.pared(dt);
     else if (this.modo === 'agua') esfuerzo = this.agua(dt, mx, mz, mando);
@@ -66,7 +67,7 @@ export class Jugador {
     if (this.enPiso) this.fase += dt * vel / (corre ? 2.3 : this.gacho ? 1.1 : 1.5) * Math.PI * 2;
     this.sa = Math.max(0, this.sa - dt * 3.2); const meta = this.gacho ? GACHO : OJOS; this.ojos += (meta - this.ojos) * (1 - Math.exp(-9 * dt)); return esfuerzo;
   }
-  caer(d) { this.herir(d * this.dif.golpe, 'La caída fue demasiado alta.'); this.sa = 1; }
+  caer(d) { this.caida = d * this.dif.golpe; this.herir(this.caida, 'caida'); this.sa = 1; }
 
   // Trepar un borde al alcance de las manos: rocas grandes, la galería de la cabaña, la orilla.
   agarrar(largo = 0.75) {
@@ -103,12 +104,12 @@ export class Jugador {
     const e = this.ent, m = this.m, l = Math.hypot(e.x, e.y), q = l > 1 ? 1 / l : 1, mov = l > 0.12; let w = m.pared(this.cx, this.ct), gasto;
     if (mov) this.fase += dt * 3.4; const tir = mov ? 0.25 + 1.1 * Math.abs(Math.sin(this.fase)) : 0; // una mano por vez
     this.cx += e.x * q * VEL.trepar * 0.8 * tir * dt; this.ct += e.y * q * VEL.trepar * tir * dt / w.alto;
-    if (w.mojada) { this.ct -= dt * 1.6 / w.alto; this.aviso = 'La roca mojada resbala'; }
+    if (w.mojada) this.ct -= dt * 1.6 / w.alto;
     this.cx = m.limiteX(this.cx); w = m.pared(this.cx, this.ct); const k = 1 - Math.exp(-9 * dt), px = w.x + w.nx * 0.6, pz = w.z + w.nz * 0.6, py = w.y - 1.35;
     this.x += (px - this.x) * k; this.z += (pz - this.z) * k; this.y += (py - this.y) * k; this.ojos += (1.5 - this.ojos) * k; this.ritmo = mov ? 1 : 0;
-    gasto = mov ? 2.3 : w.repisa ? -7 : 0.7; if (w.repisa && !mov) this.aviso = 'Descansás en la repisa';
+    gasto = mov ? 2.3 : w.repisa ? -7 : 0.7;
     if (e.saltar) { e.saltar = false; Object.assign(this, { modo: 'pie', enPiso: false, vx: w.nx * 3.4, vz: w.nz * 3.4, vy: 2.2 }); return 0; }
-    if (this.energia <= 0.5) { Object.assign(this, { modo: 'pie', enPiso: false, vx: w.nx * 1.2, vz: w.nz * 1.2, vy: 0 }); this.aviso = 'Se te acabaron las fuerzas'; return 0; }
+    if (this.energia <= 0.5) { Object.assign(this, { modo: 'pie', enPiso: false, vx: w.nx * 1.2, vz: w.nz * 1.2, vy: 0 }); return 0; }
     if (this.ct >= 0.985) { const c = m.cima(this.cx); this.subir(c.x, c.y, c.z, 1.25); return 0; }
     const h = m.suelo(px + w.nx * 0.25, pz + w.nz * 0.25, this.y + 1); if (e.y < -0.2 && this.y < h + 0.12) { this.modo = 'pie'; this.x = px + w.nx * 0.25; this.z = pz + w.nz * 0.25; this.y = Math.max(this.y, h); this.enPiso = true; }
     return gasto;
@@ -119,9 +120,11 @@ export class Jugador {
     this.sumar('hambre', -6.5 * g * min * trab); this.sumar('sed', -9.5 * g * min * trab);
     // La energía se gasta con el esfuerzo y vuelve sola, más lento con hambre o sed
     if (esfuerzo > 0) this.sumar('energia', -esfuerzo * dt); else { const f = 0.25 + 0.75 * Math.min(1, Math.min(this.hambre, this.sed) / 40); this.sumar('energia', (esfuerzo < 0 ? -esfuerzo : this.ritmo > 0.6 ? 6 : 11) * f * dt); }
+    // Un día y medio sin dormir vacía el descanso, y sin descanso no se recupera todo el aguante
+    this.sumar('descanso', -2.7 * g * min); this.energia = Math.min(this.energia, 45 + 1.1 * this.descanso);
     if (this.energia <= 0.5) this.agotado = true; else if (this.energia > 22) this.agotado = false;
-    if (this.sub && this.energia <= 0.5) this.herir(14 * dt, 'Te quedaste sin aire.');
-    if (this.sed <= 0) this.herir(0.9 * g * dt, 'La sed pudo más.'); if (this.hambre <= 0) this.herir(0.55 * g * dt, 'El hambre pudo más.');
+    if (this.sub && this.energia <= 0.5) this.herir(14 * dt, 'ahogo');
+    if (this.sed <= 0) this.herir(0.9 * g * dt, 'sed'); if (this.hambre <= 0) this.herir(0.55 * g * dt, 'hambre');
     if (this.hambre > 45 && this.sed > 45 && this.golpe === 0) this.sumar('salud', 0.45 * dt);
   }
 }

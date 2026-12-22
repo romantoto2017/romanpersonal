@@ -6,116 +6,9 @@ import math, os, sys
 import bpy, bmesh, numpy as np
 from mathutils import Vector, Matrix
 from scipy import ndimage
+from taller import rnd, sc, sm, mix, C, B, noise, obj, softbox, tube, strip, buckle, join, bake, canvas
 
 OUT, VIEW = sys.argv[1], (sys.argv[2] if len(sys.argv) > 2 else None)
-rnd = np.random.default_rng(11)
-bpy.ops.wm.read_factory_settings(use_empty=True)
-sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.samples = 24; sc.render.bake.margin = 6; sc.render.bake.margin_type = 'EXTEND'
-VOL = np.random.default_rng(3).random((32, 32, 32)).astype(np.float32)
-sm = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
-mix = lambda a, b, t: a * (1 - t) + b * t
-C = lambda *c: np.array(c, float)
-
-
-def noise(p, f, o=1, seed=0.):
-    """Ruido de valor fractal en 3D, 0..1."""
-    v, a, s = 0, 1, 0
-    for i in range(o):
-        q = (np.asarray(p) * f * 2 ** i + seed * 7.3 + i * 5.1).reshape(-1, 3).T; fr = q - np.floor(q); q = np.floor(q) + fr * fr * (3 - 2 * fr)
-        v = v + a * ndimage.map_coordinates(VOL, q, order=1, mode='grid-wrap').reshape(np.asarray(p).shape[:-1]); s += a; a *= .5
-    return v / s
-
-
-# ---------- Piezas ----------
-def obj(name, P, F, part, smooth=True):
-    me = bpy.data.meshes.new(name); me.from_pydata([tuple(map(float, q)) for q in P], [], [tuple(map(int, f)) for f in F]); me.validate(); me.polygons.foreach_set('use_smooth', [smooth] * len(me.polygons))
-    o = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(o); a = me.attributes.new('parte', 'FLOAT', 'POINT'); a.data.foreach_set('value', [float(part)] * len(me.vertices)); return o
-
-
-def softbox(part, size, r, n=10, at=(0, 0, 0), puff=0, wr=0, f=14, seed=0, fn=None):
-    bm = bmesh.new(); bmesh.ops.create_cube(bm, size=2); bmesh.ops.subdivide_edges(bm, edges=bm.edges, cuts=n, use_grid_fill=True); P = np.array([v.co for v in bm.verts]); F = [[v.index for v in q.verts] for q in bm.faces]; bm.free()
-    h = np.array(size) / 2; q = P * h; r = min(r, h.min() * .98); i = np.clip(q, -(h - r), h - r); d = q - i; ln = np.linalg.norm(d, axis=1, keepdims=True); d = d / np.maximum(ln, 1e-9); q = i + d * r
-    u = np.clip(P, -1, 1); q = q + d * puff * ((1 - u[:, :1] ** 2) + (1 - u[:, 1:2] ** 2) + (1 - u[:, 2:] ** 2)) * .5
-    if wr: q = q + d * (noise(q + 3, f, 3, seed)[:, None] - .5) * wr
-    if fn: q = fn(q, u)
-    return obj('p', q + np.array(at), F, part)
-
-
-def tube(part, pts, rad, sides=12, cap=True, sq=(1, 1), up=(0, 0, 1), rough=0, f=30):
-    """Tubo por puntos; rad: número o lista; sq aplasta la sección."""
-    pts = np.array(pts, float); n = len(pts); rad = np.broadcast_to(np.array(rad, float), (n,)); T = np.gradient(pts, axis=0); T /= np.linalg.norm(T, axis=1, keepdims=True); P, F = [], []; U = np.array(up, float)
-    for i in range(n):
-        a = np.cross(T[i], U); a = a if np.linalg.norm(a) > 1e-3 else np.cross(T[i], [1, .3, 0]); a /= np.linalg.norm(a); b = np.cross(a, T[i])
-        for k in range(sides):
-            t = k / sides * math.tau; P.append(pts[i] + a * math.cos(t) * rad[i] * sq[0] + b * math.sin(t) * rad[i] * sq[1])
-            if i: j = (k + 1) % sides; F.append((B(i - 1, k, sides), B(i - 1, j, sides), B(i, j, sides), B(i, k, sides)))
-    P = np.array(P)
-    if rough: c = np.repeat(pts, sides, axis=0); d = P - c; P = c + d * (1 + rough * (noise(P, f, 3)[:, None] - .5))
-    if cap:
-        P = np.vstack([P, pts[0], pts[-1]]); m = n * sides
-        F += [(m, (k + 1) % sides, k) for k in range(sides)] + [(m + 1, B(n - 1, k, sides), B(n - 1, (k + 1) % sides, sides)) for k in range(sides)]
-    return obj('t', P, F, part)
-
-
-B = lambda i, k, s: i * s + k
-
-
-def strip(part, pts, nrm, w, t=.004):
-    """Correa plana por puntos con normal conocida."""
-    pts, nrm = np.array(pts, float), np.array(nrm, float); T = np.gradient(pts, axis=0); P, F = [], []
-    for i in range(len(pts)):
-        n = nrm[i] / np.linalg.norm(nrm[i]); s = np.cross(T[i], n); s /= np.linalg.norm(s)
-        for e, h in ((-.5, 0), (-.48, 1), (.48, 1), (.5, 0)): P.append(pts[i] + s * e * w + n * h * t)
-        if i: F += [(i * 4 - 4 + k, i * 4 - 3 + k, i * 4 + 1 + k, i * 4 + k) for k in range(3)]
-    m = len(pts) * 4 - 4; F += [(0, 1, 2, 3)[::-1], (m, m + 1, m + 2, m + 3)]
-    return obj('s', P, F, part)
-
-
-def buckle(part, at, w, h, r=.0022):
-    x, y, z = at; q = [(x - w / 2, y, z - h / 2), (x + w / 2, y, z - h / 2), (x + w / 2, y, z + h / 2), (x - w / 2, y, z + h / 2)]; pts = []
-    for a, b in zip(q, q[1:] + q[:1]): pts += [np.array(a) * (1 - t) + np.array(b) * t for t in (.12, .5, .88)]
-    pts += pts[:2]; return [tube(part, pts, r, 7, False), tube(part, [(x, y + .001, z - h / 2), (x, y + .002, z + h / 2)], r * .7, 6)]
-
-
-def join(name, objs):
-    objs = [o for q in objs for o in (q if isinstance(q, list) else [q])]
-    for o in bpy.context.selected_objects: o.select_set(False)
-    for o in objs: o.select_set(True)
-    bpy.context.view_layer.objects.active = objs[0]; bpy.ops.object.join(); o = objs[0]; o.name = o.data.name = name
-    bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.normals_make_consistent(inside=False); bpy.ops.object.mode_set(mode='OBJECT'); return o
-
-
-# ---------- Horneado: mapas de posición, normal, oclusión y parte; el color se pinta en numpy ----------
-def bake(o, size, paint, bump=1.0, ao=.75, margin=.006):
-    for q in bpy.context.selected_objects: q.select_set(False)
-    o.select_set(True); bpy.context.view_layer.objects.active = o
-    bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=1.15, island_margin=margin, area_weight=.3); bpy.ops.object.mode_set(mode='OBJECT')
-    m = bpy.data.materials.new(o.name); m.use_nodes = True; nt = m.node_tree; N, L = nt.nodes, nt.links; o.data.materials.clear(); o.data.materials.append(m); out = N['Material Output']; bsdf = N['Principled BSDF']; geo = N.new('ShaderNodeNewGeometry'); em = N.new('ShaderNodeEmission'); at = N.new('ShaderNodeAttribute'); at.attribute_name = 'parte'
-    im = bpy.data.images.new('tmp', size, size, float_buffer=True, alpha=True); im.colorspace_settings.name = 'Non-Color'; ti = N.new('ShaderNodeTexImage'); ti.image = im; N.active = ti; R = {}
-    def go(k, kind='EMIT'):
-        im.generated_color = (0, 0, 0, 0); im.pixels.foreach_set(np.zeros(size * size * 4, np.float32)); bpy.ops.object.bake(type=kind, margin=6); a = np.empty(size * size * 4, np.float32); im.pixels.foreach_get(a); R[k] = a.reshape(size, size, 4)[..., :3].astype(float)
-    L.new(em.outputs[0], out.inputs[0])
-    for k, s in (('pos', geo.outputs['Position']), ('nor', geo.outputs['Normal']), ('pt', geo.outputs['Pointiness']), ('part', at.outputs['Fac'])): L.new(s, em.inputs[0]); go(k)
-    L.new(bsdf.outputs[0], out.inputs[0]); go('ao', 'AO')
-    P, G, AO, part = R['pos'], R['nor'], R['ao'][..., 0], np.rint(R['part'][..., 0]).astype(int); edge = np.clip((R['pt'][..., 0] - .5) * 2, -1, 1)
-    col, rough, metal, h = np.zeros(P.shape), np.full(AO.shape, .8), np.zeros(AO.shape), np.zeros(AO.shape); paint(P, G, AO, part, edge, col, rough, metal, h)
-    # el relieve se toma en metros: gradiente de altura contra gradiente de posición en la textura
-    px = np.linalg.norm(np.gradient(P, axis=1), axis=2); px = np.clip(np.median(px[px > 1e-6]), 1e-6, None); jump = np.linalg.norm(np.gradient(P, axis=1), axis=2) + np.linalg.norm(np.gradient(P, axis=0), axis=2) > px * 7
-    gx, gy = np.gradient(h, axis=1) / px * bump, np.gradient(h, axis=0) / px * bump; gx[jump] = gy[jump] = 0; n = np.dstack([-gx, -gy, np.ones_like(h)]); n /= np.linalg.norm(n, axis=2, keepdims=True)
-    lin = np.clip(col * (1 - ao + ao * AO[..., None]), 0, 1); srgb = np.where(lin < .0031308, lin * 12.92, 1.055 * lin ** (1 / 2.4) - .055)
-    def img(k, a, data):
-        i = bpy.data.images.new(o.name + k, size, size, alpha=False); i.colorspace_settings.name = 'Non-Color' if data else 'sRGB'; i.pixels.foreach_set(np.dstack([np.clip(a, 0, 1), np.ones(a.shape[:2])]).astype(np.float32).ravel()); i.update(); i.pack(); t = N.new('ShaderNodeTexImage'); t.image = i; return t
-    c, no, orm = img('C', srgb, False), img('N', n * .5 + .5, True), img('R', np.dstack([AO, rough, metal]), True)
-    L.new(c.outputs[0], bsdf.inputs['Base Color']); nm = N.new('ShaderNodeNormalMap'); L.new(no.outputs[0], nm.inputs['Color']); L.new(nm.outputs[0], bsdf.inputs['Normal']); sp = N.new('ShaderNodeSeparateColor'); L.new(orm.outputs[0], sp.inputs[0]); L.new(sp.outputs[1], bsdf.inputs['Roughness']); L.new(sp.outputs[2], bsdf.inputs['Metallic'])
-    for q in (geo, em, at, ti): N.remove(q)
-    bpy.data.images.remove(im); print(o.name, sum(len(f.vertices) - 2 for f in o.data.polygons), 'tri'); return o
-
-
-def canvas(p, scale=1.0):
-    """Trama de lona: hilos cruzados."""
-    k = 2400 * scale; return .5 + .25 * np.sin((p[..., 0] + p[..., 1] * .7) * k) + .25 * np.sin((p[..., 2] - p[..., 1] * .7) * k)
-
-
 # ---------- Hacha de avión ----------
 def hacha():
     # Cabeza: perfil lateral (x: filo +, pico -) de 21 cm, con el ojo donde entra el mango.
@@ -243,6 +136,42 @@ def flor():
     return bake(o, 512, paint, .7, .6)
 
 
+def carne():
+    """Tajo de carne cruda con su capa de grasa."""
+    def fn(p, u): r = 1 + .16 * np.sin(np.arctan2(p[:, 1], p[:, 0]) * 3 + .6) + .08 * np.sin(np.arctan2(p[:, 1], p[:, 0]) * 5); q = p.copy(); q[:, :2] *= r[:, None]; q[:, 2] += .006 * np.sin(p[:, 0] * 40) * (u[:, 2] > 0); return q
+    o = join('carne', [softbox(0, (.165, .115, .042), .019, 16, puff=.006, wr=.014, f=26, seed=3, fn=fn), tube(1, [(.052, .012, -.016), (.052, .012, .0), (.052, .012, .0235)], [.0125, .0135, .0125], 16)])
+    def paint(P, G, AO, part, edge, col, rough, metal, h):
+        n1, n2, n3 = noise(P, 34, 4), noise(P * C(.35, 1, 1), 210, 3, 3), noise(P, 90, 4, 7); c = mix(C(.20, .012, .012), C(.42, .045, .038), n2[..., None]) * (.7 + .5 * n1)[..., None]; v = sm(.035, .012, np.abs(noise(P * C(.6, 1, .6), 46, 3, 11) - .5)) * sm(.45, .65, n1); c = mix(c, C(.66, .47, .38), (v * .85)[..., None])
+        g = sm(.026, .040, P[..., 1] + .012 * (n1 - .5)) ; c = mix(c, C(.74, .60, .46) * (.8 + .3 * n3)[..., None], (g * .92)[..., None]); a = part == 1; rr = np.hypot(P[..., 0] - .052, P[..., 1] - .012); c[a] = np.where((rr < .007)[..., None], C(.38, .06, .05), C(.74, .66, .54) * (.8 + .3 * n3)[..., None])[a]; col[:] = c; rough[:] = .26 + .3 * g; h[:] = n2 * .0010 + v * .0006
+    return bake(o, 512, paint, 1, .7)
+
+
+def cuero():
+    """Piel recién sacada, enrollada: pelo afuera, cara de carne en los bordes."""
+    t = np.linspace(0, 1, 70); a = t * math.tau * 2.4; r = .030 + .020 * t; P, F = [], []
+    for j in range(15):
+        u = j / 14 - .5; w = 1 + .05 * math.sin(j * 1.7)
+        for i in range(70): P.append(((u * .34 + .010 * math.sin(i * .35 + j)) , r[i] * w * math.cos(a[i]) + (.04 * max(0, t[i] - .93) / .07), max(-.048, r[i] * w * math.sin(a[i]) - (.018 * max(0, t[i] - .93) / .07))))
+        if j: F += [((j - 1) * 70 + i, (j - 1) * 70 + i + 1, j * 70 + i + 1, j * 70 + i) for i in range(69)]
+    s = obj('piel', P, F, 0); m = s.modifiers.new('g', 'SOLIDIFY'); m.thickness = .005; m.offset = 0; bpy.context.view_layer.objects.active = s; bpy.ops.object.modifier_apply(modifier='g'); o = join('cuero', [s] + [tube(1, [(x + .012 * math.sin(k), .054 * math.cos(k), .054 * math.sin(k)) for k in np.linspace(0, math.tau, 22)], .0035, 7, False) for x in (-.07, .08)])
+    def paint(P, G, AO, part, edge, col, rough, metal, h):
+        n1, n2, n3 = noise(P, 22, 4), noise(P * C(.25, 1, 1), 420, 3, 3), noise(P, 60, 4, 8); out = P[..., 1] * G[..., 1] + P[..., 2] * G[..., 2] > .0; c = mix(C(.11, .055, .024), C(.36, .20, .095), n2[..., None]) * (.65 + .6 * n1)[..., None]; i = mix(C(.50, .32, .25), C(.30, .07, .06), sm(.45, .7, n3)[..., None]); c = np.where(out[..., None], c, i); c = np.where((np.abs(np.abs(P[..., 0]) - .175) < .006)[..., None], C(.42, .16, .12), c); col[:] = c; rough[:] = np.where(out, .95, .4); h[:] = n2 * .0014 * out; a = part == 1; col[a] = (C(.30, .22, .12) * (.6 + .7 * n2)[..., None])[a]; rough[a] = .9
+    return bake(o, 512, paint, 1, .75)
+
+
+def pescado():
+    """Pescado de río, entero."""
+    t = np.linspace(0, 1, 40); L = .30; hh = .044 * np.sin(np.clip(t * 1.04, 0, 1) ** .62 * math.pi) ** .8 + .006 * sm(.8, .95, t) + .004; th = hh * .46; P, F = [], []; R = 20
+    for i in range(40):
+        for k in range(R): a = k / R * math.tau; P.append(((t[i] - .5) * L, hh[i] * math.cos(a) + .006 * math.sin(t[i] * 4), th[i] * math.sin(a) * (1 - .15 * abs(math.cos(a))) + th.max()))
+        if i: F += [((i - 1) * R + k, (i - 1) * R + (k + 1) % R, i * R + (k + 1) % R, i * R + k) for k in range(R)]
+    n = len(P); P += [(-.5 * L - .003, 0, th.max()), (.5 * L, 0, th.max())]; F += [(n, (k + 1) % R, k) for k in range(R)] + [(n + 1, 39 * R + k, 39 * R + (k + 1) % R) for k in range(R)]; aleta = lambda pts: obj('f', [(x, y, th.max() + d) for d in (-.0012, .0012) for x, y in pts], [tuple(range(len(pts))), tuple(range(2 * len(pts) - 1, len(pts) - 1, -1))] + [(i, (i + 1) % len(pts), len(pts) + (i + 1) % len(pts), len(pts) + i) for i in range(len(pts))], 1, False)
+    o = join('pescado', [obj('c', P, F, 0), aleta([(.142, -.008), (.190, -.052), (.176, 0), (.192, .050), (.142, .010)]), aleta([(-.02, .040), (.012, .072), (.062, .046), (.070, .026)]), aleta([(.045, -.036), (.062, -.064), (.092, -.040), (.090, -.018)]), tube(2, [(-.116, .008, th.max() + .0118), (-.116, .008, th.max() + .0165)], [.0075, .005], 14)])
+    def paint(P, G, AO, part, edge, col, rough, metal, h):
+        n1, n2 = noise(P, 40, 4), noise(P, 420, 3, 3); x, y = P[..., 0], P[..., 1]; e = np.sin(x * 640 + (np.floor(y * 130) % 2) * math.pi) * np.sin(y * 130 * math.pi); b = sm(-.02, .035, y); c = mix(C(.56, .55, .50), C(.075, .085, .075), b[..., None]) * (.75 + .35 * n1)[..., None] * (.85 + .2 * e)[..., None]; c = mix(c, C(.50, .14, .05), (sm(-.012, -.035, y) * .5)[..., None]); ag = np.abs(x + .080 + .4 * y * y / .05) < .0022; c[ag & (part == 0)] = C(.12, .02, .02); ca = x < -.085; c = np.where(ca[..., None], c * .75 + C(.03, .03, .02), c); m = part == 1; c[m] = (C(.32, .15, .07) * (.5 + .7 * (np.sin((x * .7 + y) * 1400) > 0))[..., None])[m]; m = part == 2; c[m] = np.where((np.hypot(x + .116, y - .008) < .0035)[..., None], C(.01, .01, .01), C(.55, .42, .12))[m]; col[:] = c; rough[:] = .28 + .2 * n2; h[:] = e * .0005 * (~ca) * (part == 0); metal[:] = .25 * (part == 0)
+    return bake(o, 512, paint, 1, .7)
+
+
 # ---------- Lona del inventario: arrugas en el relieve y en el mapa de normales ----------
 def lona():
     N, W, H = 1024, 2.1, 1.5; yy, xx = np.mgrid[0:N, 0:N] / (N - 1); p = np.dstack([xx * W, yy * H, np.zeros((N, N))]); w1 = noise(p, 2.2, 3, 1); warp = p + np.dstack([noise(p, 3, 2, 4), noise(p, 3, 2, 6), np.zeros((N, N))]) * .35
@@ -268,7 +197,7 @@ def lona():
     print('lona', len(F) * 2, 'tri'); return o
 
 
-O = [f() for f in (hacha, mochila, palo, piedra, bananas, flor, lona)]
+SOLO = os.environ.get('SOLO', '').split(); O = [f() for f in (hacha, mochila, palo, piedra, bananas, flor, carne, cuero, pescado, lona) if not SOLO or f.__name__ in SOLO]
 bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, 'objetos.glb'), export_format='GLB', export_image_format='WEBP', export_image_quality=88, export_yup=True, export_animations=False, export_attributes=False)
 print('glb', os.path.getsize(os.path.join(OUT, 'objetos.glb')) // 1024, 'KB')
 

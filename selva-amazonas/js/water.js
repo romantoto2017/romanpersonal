@@ -8,10 +8,11 @@ import { SHADOW_SPAN } from './materials.js';
 const SUN1 = /* glsl */`
 uniform sampler2D uShMap;uniform mat4 uShMat;
 float sunAt(vec3 p){vec4 c=uShMat*vec4(p,1.);if(c.x<0.||c.x>1.||c.y<0.||c.y>1.)return 1.;
-  float s=0.;const float r=.28/${SHADOW_SPAN.toFixed(1)};
-  s+=step(c.z-.0009,texture2D(uShMap,c.xy+vec2(r,0.)).r);s+=step(c.z-.0009,texture2D(uShMap,c.xy+vec2(-r,.3*r)).r);
-  s+=step(c.z-.0009,texture2D(uShMap,c.xy+vec2(0.,r)).r);s+=step(c.z-.0009,texture2D(uShMap,c.xy+vec2(.2*r,-r)).r);
-  return mix(1.,s*.25,uShadow);}
+  // cuatro lecturas mezcladas sobre una grilla de 18 cm: el borde sale suave y no se ven los cuadros del mapa
+  vec2 q=c.xy*${(SHADOW_SPAN / 0.18).toFixed(1)}-.5,b=floor(q),f=q-b;f=f*f*(3.-2.*f);
+  #define LEE(x,y) step(c.z-.0009,texture2D(uShMap,(b+vec2(x,y)+.5)/${(SHADOW_SPAN / 0.18).toFixed(1)}).r)
+  float s=mix(mix(LEE(0.,0.),LEE(1.,0.),f.x),mix(LEE(0.,1.),LEE(1.,1.),f.x),f.y);
+  return mix(1.,s,uShadow);}
 `;
 
 export function buildWater(scene, flow, R = FLOW) {

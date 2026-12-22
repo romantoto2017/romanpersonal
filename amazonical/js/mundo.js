@@ -123,7 +123,7 @@ class Solidos {
     for (const r of this.rocas) if (Math.abs(x - r.x) < r.sx && Math.abs(z - r.z) < r.sz) { const k = this.alto(r, x, z); if (k <= y && k > h) h = k; }
     if (Math.abs(x - CABIN.x) < 8 && Math.abs(z - CABIN.z) < 8) { const l = this.local(x, z), e = this.escalon(l.x, l.z); if (e !== null && e <= y && e > h) h = e; }
     const p = this.tablero(x, z); if (p.t > -0.03 && p.t < 1.03 && Math.abs(p.s) < 0.86 && p.y <= y && p.y > h) h = p.y;
-    return h;
+    return this.avion ? this.avion.suelo(x, z, y, h) : h;
   }
   escalon(x, z) { // piso de la cabaña en mundo, o null
     if (Math.abs(x) < 4.27 && z > -3.27 && z < 3.5) return CABIN.y + F;
@@ -161,6 +161,7 @@ class Solidos {
       const borde = Math.sqrt(1 - Math.max(0, k) ** 2), u = (p.x - r.x) / r.sx, w = (p.z - r.z) / r.sz, d = Math.hypot(u, w) || 1e-3, m = borde + 0.2 / Math.min(r.sx, r.sz); if (d < m) { p.x = r.x + u / d * m * r.sx; p.z = r.z + w / d * m * r.sz; }
     }
     if (Math.abs(p.x - CABIN.x) < 8 && Math.abs(p.z - CABIN.z) < 8) this.cabana(p, alto);
+    this.avion?.choque(p, alto);
     const b = this.tablero(p.x, p.z); if (b.t > -0.01 && b.t < 1.01 && Math.abs(b.s) < 1.05 && p.y > b.y - 0.5 && p.y < b.y + 0.55) { const s = clamp(b.s, -0.6, 0.6) - b.s; if (Math.abs(b.s) < 0.86) { p.x -= s * this.pd.z; p.z += s * this.pd.x; } }
   }
   *cercanos(x, z) { if (Math.abs(x) < 64 && z < 64) yield* this.troncos; yield* this.monte.troncos(x, z); }
