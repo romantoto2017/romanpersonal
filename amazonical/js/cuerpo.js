@@ -6,6 +6,7 @@ import { U, clamp, lerp, smooth } from 'selva/core.js';
 import { pielHerida } from './heridas.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), LADOS = ['L', 'R'];
+const GRIS = 'diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.3,.6,.1))),diffuseColor.rgb,.74);', conPiel = (s) => { conSelva(s); s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n' + GRIS); }; // el tono final satura: la piel entra más apagada
 const conSelva = (s) => { Object.assign(s.uniforms, U); }; // la niebla y las sombras del motor leen sus propios uniforms
 
 // La barba y el pelo se dibujan dos veces: el cuerpo del mechón recortado y encima las puntas finas, fundidas.
@@ -17,7 +18,7 @@ export async function cargarModelos(avance) {
   const L = new GLTFLoader(); L.register((p) => { p.textureLoader = new THREE.TextureLoader(p.options.manager); return { name: 'texturas-img' }; }); // sin fetch de blob:, que algunos visores bloquean
   const N = Object.keys(PESO), van = N.map(() => 0), tot = N.reduce((a, k) => a + PESO[k], 0), abrir = (u, i) => new Promise((ok, no) => L.load('modelos/' + u, (g) => ok(g.scene), (e) => { van[i] = Math.min(PESO[u], e.loaded); avance(van.reduce((a, b) => a + b) / tot); }, () => no(new Error('faltan los modelos (' + u + ')'))));
   const [hombre, obj, avion, gente] = await Promise.all(N.map(abrir)), objetos = {}; const pelos = [];
-  for (const g of [hombre, obj, avion, gente]) g.traverse((m) => { if (!m.isMesh) return; m.castShadow = m.receiveShadow = true; const t = m.material; if (g !== gente || t.onBeforeCompile !== conSelva) { t.onBeforeCompile = conSelva; if (t.transparent) { t.transparent = false; t.alphaTest = /_(piel|ropa)/.test(t.name) ? 0 : /cejas|pest/i.test(t.name) ? 0.14 : 0.42; } if (t.map) t.map.anisotropy = 4; } if (t.name === 'rubia_pelo') t.color.setRGB(0.42, 0.36, 0.30); if (/Mechones|Pelo/.test(t.name) && g === hombre) pelos.push(m); });
+  for (const g of [hombre, obj, avion, gente]) g.traverse((m) => { if (!m.isMesh) return; m.castShadow = m.receiveShadow = true; const t = m.material; if (g !== gente || !t.userData.lista) { t.userData.lista = true; t.onBeforeCompile = t.name === 'Piel' ? conPiel : conSelva; if (t.transparent) { t.transparent = false; t.alphaTest = /_(piel|ropa)/.test(t.name) ? 0 : /cejas|pest/i.test(t.name) ? 0.14 : 0.42; } if (t.map) t.map.anisotropy = 4; } if (t.name === 'rubia_pelo') t.color.setRGB(0.42, 0.36, 0.30); if (/Mechones|Pelo/.test(t.name) && g === hombre) pelos.push(m); });
   pelos.forEach(peinar); for (const c of [...obj.children, ...avion.children]) { objetos[c.name] = c; c.removeFromParent(); c.position.set(0, 0, 0); }
   return { hombre, objetos, gente };
 }

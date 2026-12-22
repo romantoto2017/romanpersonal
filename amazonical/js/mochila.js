@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { U, FIELD, rng, vec } from 'selva/core.js';
 
-const PISO = 3, H0 = 1.5, W0 = 1.02; // alto de la lona (cerca de y=0 el suelo del motor se dibuja mojado) y medidas que entran en pantalla
+const PISO = 3, H0 = 1.5, W0 = 1.32; // alto de la lona (cerca de y=0 el suelo del motor se dibuja mojado) y medidas que entran en pantalla
 // Lugar de cada montón sobre la lona, de 0 a 1: acostado (x, z) y parado (x, z)
 const LUGAR = { mochila: [0.10, 0.34, 0.27, 0.15], hacha: [0.265, 0.27, 0.75, 0.12], palo: [0.50, 0.17, 0.50, 0.32], cuero: [0.735, 0.27, 0.27, 0.47], medicamento: [0.895, 0.36, 0.74, 0.47], bananas: [0.10, 0.80, 0.27, 0.64], carne: [0.30, 0.74, 0.74, 0.63], pescado: [0.51, 0.66, 0.27, 0.81], flor: [0.71, 0.78, 0.74, 0.80], piedra: [0.89, 0.80, 0.50, 0.94] }, ORDEN = Object.keys(LUGAR);
 // Cómo se acomoda la unidad i de cada tipo dentro de su lugar: x, z, giro, alto

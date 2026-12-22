@@ -34,7 +34,7 @@ export async function crearMundo(canvas, avance) {
   const campo = new Campo(scene), monte = new Monte(scene, campo, tierra.low.material), solido = new Solidos(tierra, cab, monte), cielo = new Cielo({ scene, renderer, sun, dome, post });
   campo.fotos.sacar(renderer, scene);
   const m = { THREE, renderer, scene, camera, post, sun, dome, solido, campo, monte, cielo, lamps, valle: [], stat: { tris: 0, calls: 0 } };
-  const lampara = m.lampara = new THREE.PointLight(0xff9a45, 0, 11, 1.7); lampara.position.copy(lamps[0]).lerp(lamps[1] || lamps[0], 0.5); scene.add(lampara);
+  const lampara = m.lampara = new THREE.PointLight(0xff9a45, 0, 11, 1.7); lampara.position.copy(lamps[0]).lerp(lamps[1] || lamps[0], 0.5); scene.add(lampara); const farol = lampara.position.clone(); m.revisa = 0; m.pupila = 1;
   { const no = new Set([sun, sun.target, dome, lampara, rio, cielo.giro, cielo.lunaM, campo.fotos.m, ...campo.e.flatMap((e) => [e.m, e.lejos])]); for (const o of scene.children) if (!no.has(o)) m.valle.push(o); } // lo que solo existe en el valle
 
   let sucias = true, centro = new THREE.Vector3(1e9, 0, 0), dirS = new THREE.Vector3(), chico = new THREE.WebGLRenderTarget(1, 1), t0 = 0;
@@ -60,8 +60,10 @@ export async function crearMundo(canvas, avance) {
   m.preparar = async (p, avisa) => { let f, n0; do { f = monte.tick(p, 3); n0 ??= f; avisa?.(1 - Math.max(0, f) / Math.max(1, n0)); await new Promise((r) => setTimeout(r)); } while (f > 0); sucias = true; }; // arma el monte antes de aparecer ahí
   m.dibujar = (t, bajoAgua, tiempo = 1200) => {
     const p = camera.position; U.uTime.value = t; U.uSub.value = bajoAgua ? 1 : 0; U.uBarro.value = clamp((p.z - 92) / 104) || (Math.abs(p.x) > 66 ? 1 : 0); dome.visible = !bajoAgua; renderer.info.reset(); camera.updateMatrixWorld(); monte.tick(p);
-    const d = cielo.poner(tiempo, camera, renderer.domElement.height), lejos = Math.hypot(Math.max(0, Math.abs(p.x) - 62), Math.max(0, p.z - 47)); if (bajoAgua) cielo.giro.visible = cielo.lunaM.visible = false;
-    for (const o of m.valle) o.visible = lejos < VISTA; lampara.intensity = lejos < 60 ? 7 * smooth(0.4, 0.05, U.uLuz.value.y) : 0; rio.visible = p.z > -10 || Math.abs(p.x) > 70;
+    const d = cielo.poner(tiempo, camera, renderer.domElement.height), lejos = Math.hypot(Math.max(0, Math.abs(p.x) - 62), Math.max(0, p.z - 47)); { let n = 0; for (const q of solido.cercanos(p.x, p.z)) if (Math.hypot(q.x - p.x, q.z - p.z) < 11) n++; m.pupila += (1 + (0.45 + 0.8 * cielo.noche) * smooth(1, 7, n) - m.pupila) * 0.04; post.out.uniforms.uExp.value *= m.pupila; } // bajo los árboles la vista se acostumbra a la penumbra
+    if (bajoAgua) cielo.giro.visible = cielo.lunaM.visible = false;
+    for (const o of m.valle) o.visible = lejos < VISTA; { const osc = smooth(0.4, 0.05, U.uLuz.value.y), r = m.revisa > 0.05 && osc > 0; if (r) lampara.position.set(0, 0.16, -0.05).applyMatrix4(camera.matrixWorld); else lampara.position.copy(farol); lampara.intensity = r ? 0.10 * osc * m.revisa : lejos < 60 ? 7 * osc : 0; } // de noche el farol se presta para verse el brazo al revisarse
+    rio.visible = p.z > -10 || Math.abs(p.x) > 70;
     if (sucias || Math.hypot(centro.x - p.x + Math.sin(camera.rotation.y) * 10, centro.z - p.z + Math.cos(camera.rotation.y) * 10) > 15 || (d.angleTo(dirS) > (T.efectos ? 0.011 : 0.022) && t - t0 > 2)) { t0 = t; hornearSombras(p); }
     campo.recortar(p, camera.rotation.y, camera.fov, camera.aspect, camera.rotation.x); const parti = U.uPart.value; if (lejos > 40) U.uPart.value = 0;
     if (U.uRefl.value && p.y > 0.05) { mirrorCamera(camera, espejo, agua.mat.uniforms.uTM.value); rio.material.uniforms.uTM.value = agua.mat.uniforms.uTM.value; renderer.setRenderTarget(agua.refl); renderer.render(scene, espejo); }

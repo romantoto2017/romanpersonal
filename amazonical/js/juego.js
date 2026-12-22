@@ -177,7 +177,7 @@ function buscarAccion() {
   if (!inv.hacha && avion.d < 14 && vale(avion.hachaP) > Math.max(0.7, m)) return { t: 'Agarrar hacha', i: 'i-hacha', f() { brazos.alcanzar(avion.hachaP, () => { inv.hacha = inv.armado = true; avion.hacha.visible = false; brazos.equipar(true); S.suena('carne', { vol: 0.8 }); S.suena('metal', { vol: 0.12 }); }); } };
   if (mejor) { const c = mejor, D = COSAS[c.tipo]; if (D.comer) return { t: 'Comer', i: 'i-comer', f() { brazos.alcanzar(c.o.position, () => { sacarCosa(c); S.suena('comer', { vol: 0.7 }); for (const k in D.comer) j.sumar(k, D.comer[k]); }); } };
     if (!lleno(c.tipo)) return { t: 'Agarrar ' + D.n[0].toLowerCase(), i: 'i-mano', f() { const o = mod.objetos[c.tipo].clone(); enMano(o); brazos.alcanzar(c.o.position, () => { if (c.o.visible && sumarCosa(c.tipo)) sacarCosa(c); }, o); } }; }
-  const a = inv.armado && fauna.presa(ojo, dir); if (a) { const cu = a.c.cuero && !a.sinCuero; if (!lleno(cu ? 'cuero' : a.c.pescado ? 'pescado' : 'carne')) return { t: cu ? 'Despellejar' : 'Carnear', i: 'i-cuchilla', f() { tarea = { t: 0, dur: cu ? 2.6 : 1.8, f() { const k = fauna.sacarParte(a); if (k) sumarCosa(k); } }; S.suena('cuerear', { vol: 0.7 }); } }; }
+  const a = inv.armado && fauna.presa(ojo, dir); if (a) { const cu = a.resta.cuero > 0; if (!lleno(cu ? 'cuero' : a.resta.pescado ? 'pescado' : 'carne')) return { t: cu ? 'Despellejar' : 'Carnear', i: 'i-cuchilla', f() { tarea = { t: 0, dur: cu ? 2.6 : 1.8, f() { const k = fauna.sacarParte(a); if (k) sumarCosa(k); } }; S.suena('cuerear', { vol: 0.7 }); } }; }
   const ax = j.x - Math.sin(j.yaw) * 0.9, az = j.z - Math.cos(j.yaw) * 0.9; if (!j.sub && j.sed < 97 && (enAgua() || (j.pitch < 0.1 && w.solido.agua(ax, az) && w.solido.suelo(ax, az, j.y + 0.3) < 0.2))) return { t: 'Beber', i: 'i-gota', f() { if (sorbo > 0) return; sorbo = 0.45; j.sumar('sed', 14); S.suena('beber', { vol: 0.5 }); } };
   return null;
 }
@@ -230,7 +230,7 @@ $('medidor').innerHTML = `<svg viewBox="0 0 225 225" stroke="none"><defs><clipPa
 ${[['gR', '#fe4d5b', '#a8181d'], ['gC', '#00e9f3', '#007186'], ['gA', '#38b5fc', '#1154bb']].map(([i, a, b]) => `<linearGradient id="${i}" gradientUnits="userSpaceOnUse" x1="0" y1="16" x2="0" y2="209"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`).join('')}</defs>
 <circle cx="112.5" cy="112.5" r="110"/><g fill="none" stroke-linecap="butt"><path d="${arco(93.8, -2.2, -177.8)}" stroke="#2b0a0c" stroke-width="7.4"/><path d="${arco(93.8, 2.2, 177.8)}" stroke="#04282d" stroke-width="7.4"/><path d="${arco(103.6, 1.8, 178.2)}" stroke="#0a1e38" stroke-width="7"/>
 <path id="mSalud" pathLength="100" d="${arco(93.8, -177.8, -2.2)}" stroke="url(#gR)" stroke-width="7.4"/><path id="mEnergia" pathLength="100" d="${arco(93.8, 177.8, 2.2)}" stroke="url(#gC)" stroke-width="7.4"/><path id="mDescanso" pathLength="100" d="${arco(103.6, 178.2, 1.8)}" stroke="url(#gA)" stroke-width="7"/>
-${Array.from({ length: 10 }, (_, i) => `<path d="${arco(103.6, -1.8 - i * 17.7, -1.8 - i * 17.7 - 16)}" stroke="#2e2e2e" stroke-width="7"/>`).join('')}</g>
+${Array.from({ length: 10 }, (_, i) => `<path d="${arco(103.6, -1.8 - i * 17.7, -1.8 - i * 17.7 - 16)}" stroke="#3b3b3b" stroke-width="7"/>`).join('')}</g>
 <path d="${PANZA}" fill="#4b4b4b"/><g clip-path="url(#cP)"><rect id="mHambre" x="50" y="43" width="135" height="134" fill="#e3e3e3"/></g><path d="${GOTA}" fill="#0c3339"/><g clip-path="url(#cG)"><rect id="mSed" x="44" y="67.500" width="46" height="61.500" fill="#3fd6e4"/></g></svg>`;
 let lecturaT = 0;
 function pintarMedidor(dt) {
@@ -292,7 +292,7 @@ function interfaz(dt) {
 }
 const menuJ = { x: -2.15, y: 0, z: 19, ojos: 1.5, yaw: 0, sub: false, modo: 'menu', ritmo: 0, enPiso: true, agotado: false };
 function vivir(dt) { // lo que corre mientras estás en el mundo
-  leerMandos(); j.tick(dt); j.ent.saltar = false; const h = horaDe(j.tiempo); if (tarea && (tarea.t += dt) >= tarea.dur) { const f = tarea.f; tarea = null; f(); } brazos.corta = tarea ? tarea.t : 0;
+  w.revisa = estado === 'cuerpo' ? brazos.rev : 0; leerMandos(); j.tick(dt); j.ent.saltar = false; const h = horaDe(j.tiempo); if (tarea && (tarea.t += dt) >= tarea.dur) { const f = tarea.f; tarea = null; f(); } brazos.corta = tarea ? tarea.t : 0;
   { const d = her.tick(dt, j.modo === 'agua'); if (d) j.herir(d * dt * j.dif.gasto, her.infectadas ? 'infeccion' : 'veneno'); if (pintaHer !== her.v || (reloj * 2 | 0) !== ((reloj - dt) * 2 | 0)) { pintaHer = her.v; brazos.herir(her.l); } j.sangra = her.l.some((q) => !q.cura && q.edad < 90 && q.tipo !== 'picadura'); }
   if (j.caida) { const d = j.caida; j.caida = 0; S.suena('golpe_caida', { vol: clamp(0.4 + d / 40) }); if (d > 9) { S.suena(elige(['quejido1', 'quejido2']), { vol: 0.8 }); her.agregar(d > 30 ? 'corte' : 'raspon', clamp(d / 45)); } }
   camaraJuego(dt); if (brazos.tick(j, dt, (x, t) => w.solido.pared(x, t))) impacto(); interfaz(dt); astillas.mover(dt); gotas.mover(dt); fauna.tick(dt, j, w.cielo.noche); avion.tick(j, j.tiempo); mosquitos(dt, h); S.tick(dt, j, h, w.cielo.noche, adentro());

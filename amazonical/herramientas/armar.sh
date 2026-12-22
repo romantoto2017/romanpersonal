@@ -10,7 +10,7 @@ jar=${ANDROID_JAR:-/usr/lib/android-sdk/platforms/android-23/android.jar}
 rm -rf "$sal/www" "$sal/apk"; mkdir -p "$sal/www/selva" "$sal/apk/assets" "$sal/apk/clases" "$raiz/descarga"
 
 cd "$raiz"
-cp -r index.html estilo.css js lib img modelos fuentes "$sal/www/"
+cp -r index.html estilo.css js lib img modelos fuentes sonidos "$sal/www/"
 cp ../selva-amazonas/js/{core,bake,leaves,materials,terrain,plants,wood,water,sky,post}.js "$sal/www/selva/"
 sed -i 's#"\.\./selva-amazonas/js/"#"./selva/"#' "$sal/www/index.html"
 grep -q '"selva/": "./selva/"' "$sal/www/index.html"

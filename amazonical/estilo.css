@@ -48,6 +48,7 @@ fieldset label:has(:focus-visible){outline:3px solid var(--hueso);outline-offset
 .partida i{position:absolute;left:0;bottom:0;height:4px;width:100%;background:linear-gradient(90deg,#fe4d5b,#a8181d);transform-origin:left;transform:scaleX(var(--v))}
 .partida:not(:disabled):active{transform:scale(.98);background:#3a200e}
 
+#juego,#cuerpo{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #tactil{position:absolute;inset:0;touch-action:none}
 #mira{position:absolute;left:50%;top:50%;width:5px;height:5px;margin:-2.5px;border-radius:50%;background:#fffc;box-shadow:0 1px 3px #000a}
 #medidor{position:absolute;top:calc(8px + var(--t));left:calc(10px + var(--l));width:clamp(112px,34dvh,164px);pointer-events:none;filter:drop-shadow(0 3px 6px #0008)}

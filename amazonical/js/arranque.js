@@ -11,6 +11,11 @@ export const guardado = {
 };
 export const ajustes = { sombras: 'suaves', rendimiento: (navigator.deviceMemory ?? 8) <= 4 ? 'fluido' : 'equilibrado', dificultad: 'superviviente' };
 { const v = { ...guardado.leer('ajustes'), ...Object.fromEntries(new URLSearchParams(location.search)) }; for (const k in OPCIONES) if (OPCIONES[k].includes(v[k])) ajustes[k] = v[k]; }
+// Si dos veces seguidas no terminó de abrir, al teléfono no le alcanzó la memoria (Safari cierra la página sin avisar): baja la calidad.
+{ const n = (guardado.leer('abriendo') || 0) + 1; if (n > 2 && ajustes.rendimiento !== 'fluido') { ajustes.rendimiento = 'fluido'; guardado.poner('ajustes', ajustes); } guardado.poner('abriendo', n); }
 globalThis.SELVA = { ...CALIDAD[ajustes.rendimiento], name: ajustes.rendimiento === 'fluido' ? 'baja' : 'media', game: true };
 
-import('./juego.js').catch((e) => { document.getElementById('cargaMsg').textContent = 'No se pudo abrir el juego. Actualizá Chrome y Android System WebView desde Play Store y probá de nuevo. (' + e.message + ')'; throw e; });
+import('./juego.js').then(() => {
+  guardado.poner('abriendo', null); if (!('serviceWorker' in navigator) || !location.protocol.startsWith('http') || new URLSearchParams(location.search).has('manual') || new URLSearchParams(location.search).has('apk')) return; // el APK ya trae todo adentro
+  navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(async (r) => { const { TODOS } = await import('./sonido.js'), l = performance.getEntriesByType('resource').map((e) => e.name.split('?')[0]).filter((u) => u.startsWith(location.origin)); r.active.postMessage([location.origin + location.pathname, ...l, ...TODOS.map((s) => new URL(`sonidos/${s}.mp3`, location.href).href)]); }).catch(() => {}); // sin permiso para guardar se juega igual, con internet
+}, (e) => { document.getElementById('cargaMsg').textContent = 'No se pudo abrir el juego. Actualizá el navegador (en Android, Chrome y Android System WebView) y probá de nuevo. (' + e.message + ')'; throw e; });

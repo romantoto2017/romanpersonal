@@ -1,6 +1,8 @@
 // Pruebas del movimiento y la supervivencia en un mundo de juguete. Correr: node amazonical/pruebas.mjs
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
 import { Jugador } from './js/jugador.js';
+import { Heridas, TIPOS } from './js/heridas.js';
 
 // Piso en y=0; río hondo para x>20; escalón de 1,2 m para x<-20; pared escalable en z=-30, de 20 m.
 const mundo = {
@@ -25,4 +27,17 @@ const cerca = (a, b, e, m) => assert.ok(Math.abs(a - b) <= e, `${m}: ${a} (esper
 { const j = nuevo({ x: -19.4, yaw: Math.PI / 2 }); j.ent.saltar = true; corre(j, 1.6); cerca(j.y, 1.2, 0.02, 'trepa un borde de 1,2 m'); assert.ok(j.x < -20 && j.enPiso, 'queda arriba'); }
 { const f = corre(nuevo({}, 'explorador'), 60), d = corre(nuevo({}, 'amazonico'), 60); assert.ok(d.sed < f.sed && d.hambre < f.hambre, 'la dificultad cambia el gasto'); assert.ok(f.sed < 85, 'la sed baja'); const j = corre(nuevo({ sed: 0 }), 20); assert.ok(j.salud < 95, 'sin agua baja la salud'); }
 { const j = nuevo(); j.cargar({ x: 3, salud: 'x', sed: 12 }); assert.equal(j.salud, 100, 'ignora datos rotos'); assert.equal(j.sed, 12); }
-console.log('jugador: todo bien');
+{ const j = nuevo({ y: 6, enPiso: false }); corre(j, 2); assert.ok(j.caida > 20 && j.grave > 20, 'la caída avisa cuánto lastimó'); const k = nuevo({ y: 2, enPiso: false }); corre(k, 2); assert.equal(k.salud, 100, 'de 2 m no lastima'); }
+{ const j = corre(nuevo({ descanso: 10, energia: 100 }), 1); assert.ok(j.energia < 57, 'sin dormir no se recupera todo el aguante'); const d0 = nuevo(); corre(d0, 60); assert.ok(d0.descanso < 100 && d0.descanso > 90, 'el descanso baja despacio'); }
+
+// Heridas
+const pasa = (h, s, mojado) => { let d = 0; for (let i = 0; i < s; i += 1) d += h.tick(1, mojado); return d; }, sola = (tipo, o) => { const h = new Heridas(); Object.assign(h.agregar(tipo, 0.5), o); return h; };
+{ const h = sola('mordida', { en: 100 }); assert.equal(pasa(h, 90), 0, 'fresca no quita salud'); const d = pasa(h, 300); assert.ok(h.l[0].inf > 0.8 && d > 20, 'sin curar se infecta y quita salud: ' + d); assert.match(h.nombre(h.l[0]), /infectada$/); h.curar(); pasa(h, 100); assert.equal(h.l[0].inf, 0, 'el medicamento corta la infección'); pasa(h, 400); assert.equal(h.l.length, 0, 'y cierra'); }
+{ const h = sola('corte', { en: 100 }), m = sola('corte', { en: 100 }); pasa(h, 80); pasa(m, 80, true); assert.ok(m.l[0].en < h.l[0].en, 'el agua del río la empeora'); }
+{ const h = sola('vibora', { en: 1e9 }); const d = pasa(h, 76); assert.ok(d > 15 && d < 25 && h.l[0].veneno === 0, 'el veneno dura poco más de un minuto: ' + d); }
+{ const h = new Heridas(); for (let i = 0; i < 20; i++) h.agregar('aranazo'); assert.equal(h.l.length, 6, 'tope de heridas'); const g = new Heridas(JSON.parse(JSON.stringify(h.guardar()))); assert.equal(g.l.length, 6); assert.equal(new Heridas([{ tipo: 'nada' }, null]).l.length, 0, 'ignora datos rotos'); assert.equal(new Heridas('x').l.length, 0); }
+{ let n = 0; for (let i = 0; i < 400; i++) n += new Heridas().agregar('picadura', 0.3).en < 1e8; assert.ok(n > 40 && n < 160, 'no todas se infectan: ' + n); assert.equal(Object.keys(TIPOS).length, 6); }
+
+const TODOS = readFileSync(new URL('./js/sonido.js', import.meta.url), 'utf8').match(/TODOS = '([^']+)'/)[1].split(' ');
+assert.deepEqual(TODOS.sort(), readdirSync(new URL('./sonidos/', import.meta.url)).map((f) => f.replace('.mp3', '')).sort(), 'la lista de sonidos coincide con la carpeta');
+console.log('jugador, heridas y sonidos: todo bien');

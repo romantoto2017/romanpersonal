@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Sin permisos: el juego viaja entero adentro y no usa internet. -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="ar.amazonical" android:versionCode="1" android:versionName="1.0">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="ar.amazonical" android:versionCode="2" android:versionName="2.0">
   <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="34"/>
   <uses-feature android:glEsVersion="0x00030000" android:required="true"/>
   <application android:label="Amazonical" android:icon="@mipmap/icono" android:theme="@style/Juego" android:isGame="true" android:allowBackup="true" android:hardwareAccelerated="true">

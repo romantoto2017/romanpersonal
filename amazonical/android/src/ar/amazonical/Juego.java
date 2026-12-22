@@ -39,7 +39,7 @@ public class Juego extends Activity {
       @Override public boolean shouldOverrideUrlLoading(WebView v, String url) { return !HOST.equals(Uri.parse(url).getHost()); }
     });
     setContentView(web);
-    web.loadUrl("https://" + HOST + "/index.html?app");
+    web.loadUrl("https://" + HOST + "/index.html?app&apk");
   }
 
   private WebResourceResponse servir(Uri u) {
@@ -58,6 +58,8 @@ public class Juego extends Activity {
     if (p.endsWith(".webp")) return "image/webp";
     if (p.endsWith(".woff2")) return "font/woff2";
     if (p.endsWith(".glb")) return "model/gltf-binary";
+    if (p.endsWith(".mp3")) return "audio/mpeg";
+    if (p.endsWith(".png")) return "image/png";
     return "application/octet-stream";
   }
 
