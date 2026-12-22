@@ -5,7 +5,7 @@ const TIERS = {
   alta: {
     tex: 1024, cliff: [4096, 1024], cliffGrid: [680, 128], ground: 0.42, shadow: 4096, dpr: 1.5, msaa: 4,
     grass: 21000, ferns: 620, bushes: 330, broad: 230, palms: 44, cover: 1500, pebbles: 1300, vines: 260, litter: 2400,
-    treeDepth: 6, treeCards: 1, rimTrees: 40, midTrees: 58, farTrees: 120, sideTrees: 40,
+    treeDepth: 6, treeCards: 0.72, rimTrees: 40, midTrees: 58, farTrees: 120, sideTrees: 40,
     refl: 0.6, half: 0.5, vol: 30, ao: [3, 6], pcss: [12, 20], mist: 460, spray: 2600, motes: 420, lambert: false,
   },
   media: {

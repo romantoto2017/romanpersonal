@@ -11,9 +11,10 @@ const GROW = 'transformed*=max(uFrac*(2.-uFrac),.0001);', SHRINK = 'transformed*
 
 /* ---------- Paso 02 · ramas que se dividen en ramas ---------- */
 function growTree(seed, o) {
-  const r = rng(seed), wood = new Geo(), tips = [];
+  const r = rng(seed), wood = new Geo(), tips = [], clumps = [];
   const D = o.depth;
-  const rec = (p0, dir0, len, rad, d) => {
+  const rec = (p0, dir0, len, rad, d, clump) => {
+    if (d === D - 3 || (!clump && d >= D - 3)) clumps.push(clump = { c: vec(), n: 0, R: 0.01, hue: r() }); // cada rama grande lleva su propio penacho
     const segs = d === 0 ? 9 : d < 3 ? 3 : 2, pts = [p0.clone()], dir = dir0.clone(), p = p0.clone();
     for (let i = 0; i < segs; i++) {
       const g = d === 0 ? 0.045 : 0.2; dir.x += r.range(-g, g); dir.z += r.range(-g, g); dir.y += r.range(-g, g) * 0.6 + (d ? o.up * 0.1 : 0.03); dir.normalize();
@@ -25,7 +26,7 @@ function growTree(seed, o) {
       if (d === 0) R *= 1 + o.buttress * Math.exp(-t * 11) * (0.35 + 0.9 * Math.pow(0.5 + 0.5 * Math.cos(th * 5 + ph), 3));
       return R;
     }, sides, { uScale: d === 0 ? 2 : 1, vScale: 0.42, flex: (i) => d * 0.0025 * (i / segs), ao: () => (d === 0 ? 0.8 : 0.62) });
-    if (d >= D - 1) for (let i = d === D ? 0 : segs - 1; i <= segs; i++) tips.push({ p: pts[i].clone(), d: dir.clone() });
+    if (d >= D - 1) for (let i = d === D ? 0 : segs - 1; i <= segs; i++) { tips.push({ p: pts[i].clone(), d: dir.clone(), g: clump }); clump.c.add(pts[i]); clump.n++; }
     if (d >= D) return;
     const n = d === 0 ? 4 : r() < 0.42 ? 3 : 2, az = r() * 6.28;
     _a.set(Math.abs(dir.y) > 0.95 ? 1 : 0, Math.abs(dir.y) > 0.95 ? 0 : 1, 0).cross(dir).normalize(); const sx = _a.clone(), sy = vec().crossVectors(dir, sx);
@@ -33,11 +34,11 @@ function growTree(seed, o) {
       const a = az + (k / n) * 6.283 + r.range(-0.45, 0.45), sp = o.spread * r.range(0.7, 1.3) * (d === 0 ? 1.25 : 1);
       const c = dir.clone().multiplyScalar(Math.cos(sp)).addScaledVector(sx, Math.cos(a) * Math.sin(sp)).addScaledVector(sy, Math.sin(a) * Math.sin(sp));
       if (d >= 2) c.y = c.y * o.flat + 0.05; c.y += o.up; c.normalize();
-      rec(p, c, (d === 0 ? o.limb : len) * r.range(0.68, 0.9), r1 * (n > 2 ? 0.62 : 0.72), d + 1);
+      rec(p, c, (d === 0 ? o.limb : len) * r.range(0.68, 0.9), r1 * (n > 2 ? 0.62 : 0.72), d + 1, clump);
     }
     if (d >= 1 && d <= D - 2 && r() < 0.7) { // rama lateral
       const a = r() * 6.28, c = dir.clone().multiplyScalar(0.55).addScaledVector(sx, Math.cos(a) * 0.8).addScaledVector(sy, Math.sin(a) * 0.8); c.y = Math.abs(c.y) * 0.6 + 0.1;
-      rec(pts[Math.floor(segs * 0.6)], c.normalize(), len * 0.55, r1 * 0.42, Math.min(D, d + 2));
+      rec(pts[Math.floor(segs * 0.6)], c.normalize(), len * 0.55, r1 * 0.42, Math.min(D, d + 2), clump);
     }
   };
   rec(vec(0, -0.5, 0), vec(r.range(-0.08, 0.08), 1, r.range(-0.08, 0.08)).normalize(), o.trunk, o.r0, 0);
@@ -45,19 +46,23 @@ function growTree(seed, o) {
   const cen = vec(); for (const t of tips) cen.add(t.p); cen.multiplyScalar(1 / tips.length);
   let ex = 0, ey = 0; for (const t of tips) { ex = Math.max(ex, Math.hypot(t.p.x - cen.x, t.p.z - cen.z)); ey = Math.max(ey, Math.abs(t.p.y - cen.y)); }
   const core = cen.clone(); core.y -= ey * 0.45;
-  const leaves = new Geo(), per = o.cards * T.treeCards;
+  for (const c of clumps) c.c.multiplyScalar(1 / Math.max(1, c.n)); for (const t of tips) t.g.R = Math.max(t.g.R, t.p.distanceTo(t.g.c));
+  const leaves = new Geo(), per = o.cards * T.treeCards, bend = o.bend || 1;
   for (const t of tips) for (let k = 0; k < per; k++) if (k + 1 <= per || r() < per - k) {
-    const s = o.size * r.range(0.7, 1.25), p = t.p.clone().add(vec(r.range(-0.3, 0.3), r.range(-0.2, 0.25), r.range(-0.3, 0.3)).multiplyScalar(o.size));
-    const out = _b.subVectors(p, core).normalize().clone();
-    const up = t.d.clone().multiplyScalar(0.35).addScaledVector(out, 0.45).add(vec(r.range(-1, 1), r.range(-0.9, 0.6), r.range(-1, 1))).normalize();
-    const nr = out.clone().multiplyScalar(0.6).add(vec(r.range(-1, 1), r.range(0, 1.1), r.range(-1, 1))).normalize(), rt = vec().crossVectors(up, nr).normalize();
-    const rr = Math.hypot((p.x - cen.x) / ex, (p.z - cen.z) / ex, (p.y - cen.y) / (ey * 1.05)), hy = (p.y - cen.y) / ey;
-    const ao = clamp(smooth(0.15, 1.0, rr) * 0.62 + 0.24 + hy * 0.26, 0.16, 1);
-    const q = [[-0.5, 0, 0.012], [0.5, 0, 0.012], [0.5, 1, 0.055], [-0.5, 1, 0.055]].map(([x, y, f]) => {
-      const v = p.clone().addScaledVector(rt, x * s).addScaledVector(up, (y - 0.1) * s); const n = _c.subVectors(v, core).normalize(); n.y += 0.15; n.normalize();
-      return leaves.v(v, n, x + 0.5, y, f, ao);
-    });
-    leaves.quad(...q);
+    // El gajo sigue a su rama, casi acostado, y gira sobre su eje: así la copa se arma en capas y deja ver el cielo.
+    const s = o.size * r.range(0.72, 1.22), out = _b.subVectors(t.p, core).normalize().clone(), p = t.p.clone().add(vec(r.range(-0.2, 0.2), r.range(-0.12, 0.16), r.range(-0.2, 0.2)).multiplyScalar(o.size));
+    const up = t.d.clone().multiplyScalar(0.5).addScaledVector(out, 0.42).add(vec(r.range(-0.85, 0.85), 0, r.range(-0.85, 0.85))); up.y = up.y * 0.5 + r.range(-0.42, 0.30); up.normalize();
+    const flat = vec(0, 1, 0).addScaledVector(up, -up.y).normalize(), side = vec().crossVectors(up, flat).normalize(), a = (k % 2 ? r.sign() * r.range(0.75, 1.5) : r.range(-0.6, 0.6));
+    const nr = flat.multiplyScalar(Math.cos(a)).addScaledVector(side, Math.sin(a)), rt = vec().crossVectors(up, nr).normalize();
+    const rr = Math.hypot((p.x - cen.x) / ex, (p.z - cen.z) / ex, (p.y - cen.y) / (ey * 1.05)), R = t.g.R + s * 0.35, q0 = t.g.c, hue = Math.round(clamp(t.g.hue * 0.55 + r() * 0.35 + 0.12 * (p.y - cen.y) / ey) * 6 + 1) * 2, rows = [];
+    for (let j = 0; j <= bend; j++) {
+      const y = j / bend; rows.push([-0.5, 0.5].map((x) => {
+        const v = p.clone().addScaledVector(rt, x * s).addScaledVector(up, (y - 0.12) * s).addScaledVector(nr, -0.16 * s * y * y - 0.10 * s * Math.abs(x)); v.y -= 0.10 * s * y * y;
+        const inC = smooth(-0.95, 0.75, (v.y - q0.y) / R + 0.30 * Math.hypot(v.x - q0.x, v.z - q0.z) / R), ao = clamp((0.26 + 0.74 * inC) * (0.50 + 0.50 * smooth(0.2, 0.95, rr)), 0.16, 0.99);
+        const n = _c.subVectors(v, q0).divideScalar(R); n.y += 0.35; n.multiplyScalar(0.75).addScaledVector(out, 0.35).normalize(); return leaves.v(v, n, x + 0.5, y, 0.012 + 0.043 * y, ao + hue);
+      }));
+      if (j) leaves.quad(rows[j - 1][0], rows[j - 1][1], rows[j][1], rows[j][0]);
+    }
   }
   // Maqueta: tronco + copas esféricas sobre las mismas puntas
   const parts = [], tr = new THREE.CylinderGeometry(o.r0 * 0.6, o.r0, o.trunk + 1, 8, 1); tr.translate(0, o.trunk / 2 - 0.5, 0); parts.push(tr);
@@ -165,13 +170,13 @@ export async function buildPlants(scene, tick) {
   const blobM = makeMat({ params: { color: 0xffffff, vertexColors: true }, vPos: SHRINK }); blobM.userData.depth = depthMat({ vPos: SHRINK, side: THREE.FrontSide });
   const D = T.treeDepth;
   const kinds = [
-    { o: { trunk: 9.5, r0: 0.46, limb: 4.1, depth: D, spread: 0.62, up: 0.07, flat: 0.62, buttress: 1.5, cards: 2, size: 1.95 }, mat: leafA, n: 2 },
-    { o: { trunk: 6.2, r0: 0.34, limb: 3.7, depth: D, spread: 0.56, up: 0.13, flat: 0.85, buttress: 0.9, cards: 2, size: 1.75 }, mat: leafB, n: 2 },
-    { o: { trunk: 3.0, r0: 0.17, limb: 2.3, depth: D - 1, spread: 0.6, up: 0.12, flat: 0.8, buttress: 0.4, cards: 3, size: 1.25, twigs: true }, mat: leafA, n: 1 },
+    { o: { trunk: 9.5, r0: 0.46, limb: 4.1, depth: D, spread: 0.62, up: 0.07, flat: 0.62, buttress: 1.5, cards: 2.3, size: 1.75, bend: 2 }, mat: leafA, n: 2 },
+    { o: { trunk: 6.2, r0: 0.34, limb: 3.7, depth: D, spread: 0.56, up: 0.13, flat: 0.85, buttress: 0.9, cards: 2.3, size: 1.60, bend: 2 }, mat: leafB, n: 2 },
+    { o: { trunk: 3.0, r0: 0.17, limb: 2.3, depth: D - 1, spread: 0.6, up: 0.12, flat: 0.8, buttress: 0.4, cards: 3, size: 1.2, twigs: true, bend: 2 }, mat: leafA, n: 1 },
   ];
   const trees = []; let sd = 31; for (const k of kinds) for (let i = 0; i < k.n; i++) { trees.push({ ...growTree(sd += 17, k.o), mat: k.mat, kind: k, list: [] }); await tick(); }
-  const mids = [0, 1].map((i) => ({ ...growTree(300 + i * 9, { ...kinds[i].o, depth: 4, cards: 3.2, size: 2.7 }), mat: kinds[i].mat, list: [] }));
-  const fars = [0, 1].map((i) => ({ ...growTree(500 + i * 9, { ...kinds[i].o, depth: 3, cards: 4.5, size: 4.2 }), mat: kinds[i].mat, list: [] })); await tick();
+  const mids = [0, 1].map((i) => ({ ...growTree(300 + i * 9, { ...kinds[i].o, depth: 4, cards: 4.2, size: 2.5, bend: 1 }), mat: kinds[i].mat, list: [] }));
+  const fars = [0, 1].map((i) => ({ ...growTree(500 + i * 9, { ...kinds[i].o, depth: 3, cards: 6, size: 3.6, bend: 1 }), mat: kinds[i].mat, list: [] })); await tick();
 
   const nearFall = (x) => FALLS.some((f) => Math.abs(x - f.x) < f.w * 0.5 + 1.3);
   for (let i = 0; i < T.rimTrees; i++) { // banda sobre las cascadas

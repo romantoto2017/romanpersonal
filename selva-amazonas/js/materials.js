@@ -112,9 +112,9 @@ vec3 toV(vec3 n){return normalize((viewMatrix*vec4(n,0.)).xyz);}
 const tx = (t) => ({ tA: { value: t.map }, tN: { value: t.nrm } });
 
 /* ---------- Follaje ---------- */
-export const WIND_PARS = 'attribute vec2 aF;varying vec2 vU;varying float vAO;varying float vVar;\n';
+export const WIND_PARS = 'attribute vec2 aF;varying vec2 vU;varying float vAO;varying float vVar;varying float vHue;\n';
 export const WIND = /* glsl */`
-vU=uv;vAO=aF.y;
+vU=uv;{ float k=floor(aF.y*.5);vAO=aF.y-k*2.;vHue=k/7.; } // tono de cada gajo (0..7) empaquetado sobre la oclusión
 { vec3 o=vec3(modelMatrix[3]);
 #ifdef USE_INSTANCING
 o=instanceMatrix[3].xyz;
@@ -133,18 +133,19 @@ export function foliage(tex, { flat = 0x4f6f38, tint = [1, 1, 1], rough = 0.62, 
     defines: { PB: samples[0], PF: samples[1] },
     uniforms: { ...tx(tex), tZ: { value: TX.noise }, uFlat: { value: new THREE.Color(flat) }, uTint: { value: new THREE.Vector3(...tint) }, uTxl: { value: tex.map.image.width } },
     vPars: WIND_PARS, vPos,
-    fPars: 'uniform sampler2D tA,tN,tZ;uniform vec3 uFlat,uTint;uniform float uTxl;varying vec2 vU;varying float vAO;varying float vVar;\n' + TRI,
+    fPars: 'uniform sampler2D tA,tN,tZ;uniform vec3 uFlat,uTint;uniform float uTxl;varying vec2 vU;varying float vAO;varying float vVar;varying float vHue;\n' + TRI,
     fColor: /* glsl */`
-      vec4 lf=texture2D(tA,vU);
+      vec4 lf=texture2D(tA,vU,-1.);
       { vec2 dx=dFdx(vU)*uTxl,dy=dFdy(vU)*uTxl;float lod=.5*log2(max(max(dot(dx,dx),dot(dy,dy)),1.));
-        float a=mix(1.,lf.a*(1.+lod*.10),uAlpha);
+        float a=mix(1.,lf.a*(1.+max(lod-1.,0.)*.09),uAlpha);
         #ifdef ALPHA_TO_COVERAGE
         a=clamp((a-${alpha.toFixed(2)})/max(fwidth(a),1e-4)+.5,0.,1.);if(a<.02)discard;diffuseColor.a=a;
         #else
         if(a<${alpha.toFixed(2)})discard;
         #endif
       }
-      vec3 lc=lf.rgb*uTint*mix(vec3(.78,.88,.72),vec3(1.28,1.14,1.0),vVar);
+      vec3 lc=lf.rgb*uTint*mix(vec3(.80,.88,.74),vec3(1.24,1.12,1.0),vVar);
+      lc*=mix(vec3(1.),mix(vec3(.74,.88,.92),vec3(1.42,1.20,.72),vHue),step(.001,vHue));
       ${extra}
       diffuseColor.rgb=mix(uFlat*(.8+.4*vVar),lc,uAlpha);`,
     fNormal: /* glsl */`
@@ -152,12 +153,12 @@ export function foliage(tex, { flat = 0x4f6f38, tint = [1, 1, 1], rough = 0.62, 
       { vec3 q0=dFdx(vViewPosition),q1=dFdy(vViewPosition);vec2 s0=dFdx(vU),s1=dFdy(vU);
         vec3 gN=normalize(cross(q0,q1));if(dot(gN,normalize(vViewPosition))<0.)gN=-gN;
         vec3 tt=normalize(q0*s1.y-q1*s0.y+1e-7),bb=normalize(-q0*s1.x+q1*s0.x+1e-7);
-        vec2 b=(texture2D(tN,vU).xy*2.-1.)*uAlpha;
+        vec2 b=(texture2D(tN,vU,-1.).xy*2.-1.)*uAlpha;
         normal=normalize(mix(nG,gN,${flip ? '0.' : '.26'})+(tt*b.x+bb*b.y)*${bend.toFixed(2)}); }`,
     fRough: `roughnessFactor=mix(1.,${rough.toFixed(2)}+.12*(1.-vVar),uAlpha);`,
     trans: /* glsl */`{ vec3 L=directLight.direction;float t=max(dot(-normal,L)*.6+.4,0.)*.55+pow(max(dot(-geometryViewDir,L),0.),3.)*.9;
       reflectedLight.directDiffuse+=directLight.color*diffuseColor.rgb*vec3(1.25,1.25,.45)*t*${(trans / Math.PI).toFixed(3)}*uAlpha*(.35+.65*vAO); }`,
-    fAO: `{ float o=mix(1.,vAO,.9);reflectedLight.indirectDiffuse*=o;reflectedLight.directDiffuse*=mix(1.,vAO,.45);
+    fAO: `{ float o=mix(1.,vAO,.86);reflectedLight.indirectDiffuse*=o*1.12;reflectedLight.directDiffuse*=mix(1.,vAO,.35);
       ${T.lambert ? '' : 'reflectedLight.indirectSpecular*=o*o*.32;'} }`,
   });
   m.userData.depth = depthMat({ vPars: WIND_PARS, vPos, map: tex.map });

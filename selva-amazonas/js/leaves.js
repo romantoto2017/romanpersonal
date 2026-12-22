@@ -60,7 +60,7 @@ void main(){
   c*=1.-.16*smoothstep(.75,1.,s);
   c=mix(c,vec3(.30,.22,.07),smoothstep(.93,1.,h.x)*(.35+.65*smoothstep(.1,.5,n+t*.3))*step(h.y,8.));
   if(h.y>8.)c=mix(cA*.7,vec3(.17,.12,.06),.55)*(1.-.4*s);
-  c*=mix(.30,1.12,smoothstep(-zr,zr*.6,vP.z));
+  c*=mix(.16,1.22,smoothstep(-zr,zr*.75,vP.z))*mix(.72,1.18,h.x);
   gl_FragColor=vec4(c,1.);
 }`;
 
@@ -80,33 +80,39 @@ function bake(g, { size = T.tex, cols, zr = 0.3, wrap = THREE.ClampToEdgeWrappin
 }
 
 const GREEN = {
-  deep: [[0.036, 0.086, 0.014], [0.125, 0.225, 0.032], [0.20, 0.29, 0.080]],
-  fresh: [[0.050, 0.112, 0.014], [0.175, 0.300, 0.038], [0.25, 0.34, 0.085]],
+  deep: [[0.042, 0.080, 0.024], [0.132, 0.208, 0.052], [0.21, 0.28, 0.095]],
+  fresh: [[0.056, 0.104, 0.024], [0.180, 0.278, 0.058], [0.25, 0.33, 0.100]],
   dark: [[0.024, 0.072, 0.016], [0.082, 0.170, 0.034], [0.17, 0.26, 0.085]],
   palm: [[0.040, 0.095, 0.016], [0.140, 0.235, 0.040], [0.24, 0.30, 0.09]],
   litter: [[0.066, 0.044, 0.024], [0.215, 0.145, 0.072], [0.20, 0.155, 0.09]],
 };
 
-function cluster(seed, { shape, L, W, twigs, per, cols, spread = 1.15 }) {
-  const r = rng(seed), g = new Geo();
-  for (let k = 0; k < twigs; k++) {
-    const a0 = (k / (twigs - 1) - 0.5) * 2 * spread + r.range(-0.12, 0.12), len = r.range(1.05, 1.5) * (1 - 0.22 * Math.abs(a0));
-    let x = r.range(-0.08, 0.08), y = -0.86, a = a0 * 0.55; const z = r.range(-0.28, 0.28);
-    for (let i = 0; i < per; i++) {
-      const nx = x + Math.sin(a) * len / per, ny = y + Math.cos(a) * len / per;
-      stem(g, x, y, nx, ny, 0.011 * (1 - i / per) + 0.004, 0.009 * (1 - i / per) + 0.003, z - 0.04);
-      const kids = i === per - 1 ? 3 : 2;
-      for (let s = 0; s < kids; s++) {
-        const sd = s === 2 ? 0 : s * 2 - 1, sc = r.range(0.75, 1.15) * (0.65 + 0.5 * Math.sin(Math.PI * (i + 1) / (per + 0.6)));
-        leaf(g, { x: nx, y: ny, z: z + r.range(-0.08, 0.1), ang: -(a + sd * r.range(0.65, 1.2)), tiltX: r.range(-0.75, 0.3), tiltY: r.range(-0.7, 0.7), L: L * sc, W: W * sc, shape, fold: r.range(0.12, 0.4), curl: r.range(0.05, 0.4), hue: r() * (r() < 0.035 ? 1 : 0.9) + (r() < 0.02 ? 0.4 : 0), vein: 0 });
-      }
-      x = nx; y = ny; a += a0 * 0.10 + r.range(-0.16, 0.16);
+// Gajo de copa: un tallo con ramitas alternas y aire entre ellas. Las hojas miden lo que mide una hoja real a esa escala.
+function cluster(seed, { shape, L, W, arms, gap, rosette, cols, reach = 0.95, hang = 0.3 }) {
+  const r = rng(seed), g = new Geo(), put = (x, y, z, ang, sc) => leaf(g, { x, y, z: z + r.range(-0.05, 0.07), ang: -ang, tiltX: r.range(-0.85, 0.25) - hang * r(), tiltY: r.range(-0.75, 0.75), L: L * sc, W: W * sc * r.range(0.85, 1.12), shape, fold: r.range(0.12, 0.42), curl: r.range(0.05, 0.45), hue: r() * 0.9 + (r() < 0.02 ? 0.4 : 0), vein: 0, nx: 2, ny: 6 });
+  const twig = (x, y, z, a, len, w, bend, d) => {
+    const n = Math.max(2, Math.round(len / gap));
+    for (let i = 0; i < n; i++) {
+      const t = (i + 1) / n, nx = x + Math.sin(a) * len / n, ny = y + Math.cos(a) * len / n;
+      stem(g, x, y, nx, ny, w * (1 - i / n * 0.75), w * (1 - t * 0.75), z - 0.02, 0.4);
+      x = nx; y = ny; a += bend / n + r.range(-0.10, 0.10); z += r.range(-0.02, 0.025);
+      const s = i % 2 ? 1 : -1, bare = d === 0 ? 0.55 : rosette ? 0.42 : 0.1; // la base del tallo va pelada
+      if (t > bare) { put(x, y, z, a + s * r.range(0.6, 1.15), r.range(0.72, 1.1)); if (!rosette || r() < 0.5) put(x, y, z, a - s * r.range(0.6, 1.15), r.range(0.65, 1)); }
+      if (d === 1 && len > 0.5 && i > 0 && i < n - 1 && r() < 0.55) twig(x, y, z, a + s * r.range(0.5, 0.85), len * r.range(0.30, 0.48), w * 0.6, -s * 0.3, 2);
     }
+    const k = rosette || 1; for (let i = 0; i < k; i++) put(x, y, z + 0.02, a + (k > 1 ? (i / (k - 1) - 0.5) * 2.5 : 0) + r.range(-0.15, 0.15), r.range(0.8, 1.15));
+  };
+  let x = 0, y = -0.97, a = r.range(-0.08, 0.08); const N = arms;
+  for (let i = 0; i < N; i++) {
+    const t = (i + 0.5) / N, s = i % 2 ? 1 : -1, st = 1.62 / N, nx = x + Math.sin(a) * st, ny = y + Math.cos(a) * st;
+    stem(g, x, y, nx, ny, 0.017 * (1 - t * 0.8), 0.017 * (1 - (t + 1 / N) * 0.8), -0.03, 0.4); x = nx; y = ny; a += r.range(-0.13, 0.13);
+    if (i > 0) twig(x, y, r.range(-0.24, 0.24), a + s * r.range(0.85, 1.15) * (1 - t * 0.35), reach * Math.pow(Math.sin(Math.PI * Math.min(1, t * 0.72 + 0.17)), 0.8) * r.range(0.8, 1.12), 0.009, -s * r.range(0.2, 0.6), 1);
   }
+  twig(x, y, 0.05, a, 0.34, 0.007, 0, 1);
   // normaliza al recuadro
-  const lo = [9, 9], hi = [-9, -9]; for (let i = 0; i < g.p.length; i += 3) for (const a of [0, 1]) { lo[a] = Math.min(lo[a], g.p[i + a]); hi[a] = Math.max(hi[a], g.p[i + a]); }
-  const kx = 1.97 / (hi[0] - lo[0]), ky = Math.min(1.97 / (hi[1] - lo[1]), kx * 1.35); for (let i = 0; i < g.p.length; i += 3) { g.p[i] = (g.p[i] - (lo[0] + hi[0]) / 2) * kx; g.p[i + 1] = (g.p[i + 1] - lo[1]) * ky - 0.985; }
-  return bake(g, { cols, zr: 0.34 });
+  const lo = [9, 9], hi = [-9, -9]; for (let i = 0; i < g.p.length; i += 3) for (const q of [0, 1]) { lo[q] = Math.min(lo[q], g.p[i + q]); hi[q] = Math.max(hi[q], g.p[i + q]); }
+  const kx = 1.97 / (hi[0] - lo[0]), ky = 1.97 / (hi[1] - lo[1]); for (let i = 0; i < g.p.length; i += 3) { g.p[i] = (g.p[i] - (lo[0] + hi[0]) / 2) * kx; g.p[i + 1] = (g.p[i + 1] - lo[1]) * ky - 0.985; }
+  return bake(g, { cols, zr: 0.32 });
 }
 
 function fern() {
@@ -174,8 +180,8 @@ function straw() {
 }
 
 export async function bakeLeaves(tick) {
-  TX.leafA = cluster(11, { shape: 'drip', L: 0.44, W: 0.19, twigs: 6, per: 6, cols: GREEN.deep });
-  TX.leafB = cluster(23, { shape: 'ellip', L: 0.27, W: 0.15, twigs: 8, per: 8, cols: GREEN.fresh, spread: 1.25 }); await tick();
+  TX.leafA = cluster(11, { shape: 'drip', L: 0.235, W: 0.098, arms: 10, gap: 0.105, rosette: 5, cols: GREEN.deep }); // hojas grandes en penacho
+  TX.leafB = cluster(23, { shape: 'ellip', L: 0.135, W: 0.062, arms: 13, gap: 0.062, rosette: 0, cols: GREEN.fresh, reach: 1.0 }); // folíolos chicos, tipo leguminosa await tick();
   TX.fern = fern(); TX.palm = palmFrond(); await tick();
   const tear = rng(3), cuts = Array.from({ length: 18 }, () => [tear(), tear.sign(), tear.range(0.15, 0.65)]);
   TX.banana = single('banana', 1, GREEN.fresh, (t, s) => { let k = 1; for (const [c, sd, d] of cuts) if (Math.sign(s) === sd) k = Math.min(k, 1 - d * Math.max(0, 1 - Math.abs(t - c) * 75)); return k; }, 1, [0.32, 1]);
