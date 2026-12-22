@@ -6,6 +6,8 @@ import { ajustes, guardado, OPCIONES } from './arranque.js';
 import { Jugador, DIFICULTAD } from './jugador.js';
 import { crearMundo } from './mundo.js';
 import { cargarModelos, Hombre, Brazos } from './cuerpo.js';
+import { cargarBichos } from './bichos.js';
+import { Fauna } from './fauna.js';
 
 const $ = (id) => document.getElementById(id), calmo = matchMedia('(prefers-reduced-motion: reduce)').matches, Q = new URLSearchParams(location.search);
 const COSAS = {
@@ -18,7 +20,7 @@ const COSAS = {
 };
 const REBROTE = 240; // segundos de partida hasta que un objeto juntado vuelve a aparecer
 
-let w, brazos, hombre, mod, j, inv, estado = 'carga', volver = 'menu', reloj = 0;
+let w, fauna, brazos, hombre, mod, j, inv, estado = 'carga', volver = 'menu', reloj = 0;
 const partida = () => ({ j: j.guardar(), inv, tomados: Object.fromEntries(cosas.filter((c) => c.hasta > j.tiempo && c.id !== null).map((c) => [c.id, Math.round(c.hasta)])) });
 const guardar = () => { if (j && !j.muerto) guardado.poner('partida', partida()); };
 
@@ -202,7 +204,7 @@ function interfaz(dt) {
 function paso(dt) {
   reloj += dt; const c = w.camera;
   if (estado === 'jugando') {
-    leerMandos(); j.tick(dt); j.ent.saltar = false; camaraJuego(dt); if (brazos.tick(j, dt, (x, t) => w.solido.pared(x, t))) impacto(); interfaz(dt); moverAstillas(dt);
+    leerMandos(); j.tick(dt); j.ent.saltar = false; camaraJuego(dt); if (brazos.tick(j, dt, (x, t) => w.solido.pared(x, t))) impacto(); interfaz(dt); moverAstillas(dt); fauna.tick(dt, j, w.cielo.noche);
     for (const o of cosas) { const d = Math.hypot(o.o.position.x - j.x, o.o.position.z - j.z); o.o.visible = o.hasta <= j.tiempo && d < 45; }
     if ((guardaT -= dt) < 0) { guardaT = 10; guardar(); }
     if (j.muerto) { const m = Math.max(1, Math.round(j.tiempo / 60)); $('causa').textContent = `${j.muerto} Aguantaste ${m} ${m === 1 ? 'minuto' : 'minutos'}.`; ir('fin'); }
@@ -230,8 +232,8 @@ $('revivir').onclick = () => { renacer(); ir('jugando'); };
 const barra = (v, msg) => { $('cargaBar').style.transform = `scaleX(${v})`; if (msg) $('cargaMsg').textContent = msg; };
 $('gl').addEventListener('webglcontextlost', (e) => { e.preventDefault(); document.body.dataset.estado = 'carga'; barra(1, 'El celular se quedó sin memoria gráfica. Volvé a abrir el juego y elegí rendimiento Fluido.'); });
 mod = await cargarModelos((v) => barra(v * 0.15)); w = await crearMundo($('gl'), (v, m) => barra(0.15 + v * 0.8, m)); w.sombras(ajustes.sombras);
-hombre = new Hombre(mod); w.scene.add(hombre.g, w.camera); brazos = new Brazos(mod, w.camera); brazos.g.visible = false; sembrar(); crearLona();
+hombre = new Hombre(mod); w.scene.add(hombre.g, w.camera); brazos = new Brazos(mod, w.camera); brazos.g.visible = false; sembrar(); crearLona(); fauna = new Fauna(w, await cargarBichos(), { ataque() {}, suena() {}, sangre() {} });
 { const g = new THREE.BoxGeometry(0.045, 0.008, 0.018), m = new THREE.MeshLambertMaterial({ color: 0xc79a62 }); m.onBeforeCompile = (s) => { Object.assign(s.uniforms, U); }; ast = new THREE.InstancedMesh(g, m, 40); ast.frustumCulled = false; ast.count = 0; ast.visible = false; w.scene.add(ast); }
 estado = 'menu'; medir(); camaraMenu(0); hombre.pose(0); hombre.g.updateMatrixWorld(true); await w.preparar(w.camera.position); w.dibujar(0, false); w.capturarAgua(); w.dibujar(0, false); barra(1); ir('menu');
-Object.assign(window, { AZ: { get j() { return j; }, get inv() { return inv; }, get cosas() { return cosas; }, get estado() { return estado; }, w, ent, paso, ir, empezar, brazos, hombre, VISTA, golpear, lona, U, THREE, mod } });
+Object.assign(window, { AZ: { get fauna() { return fauna; }, get j() { return j; }, get inv() { return inv; }, get cosas() { return cosas; }, get estado() { return estado; }, w, ent, paso, ir, empezar, brazos, hombre, VISTA, golpear, lona, U, THREE, mod } });
 if (!Q.has('manual')) { ultimo = performance.now(); requestAnimationFrame(bucle); }
