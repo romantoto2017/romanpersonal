@@ -1,0 +1,50 @@
+:root{--ink:#fff4ee;--soft:#f3d6d3;--plum:#2a1420;--sakura:#ffb3c6;--out:cubic-bezier(.23,1,.32,1);color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;overflow:hidden;background:var(--plum);color:var(--ink);font:500 16px/1.5 "Zen Kaku Gothic New",system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+h1,h2{font-family:"Shippori Mincho","Hiragino Mincho ProN",Georgia,serif;font-weight:700;margin:0;line-height:1.1;text-wrap:balance}
+p{margin:0}
+#scene{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#scene:active{cursor:grabbing}
+button{font:inherit;color:inherit;background:none;border:0;min-height:44px;padding:0 14px;cursor:pointer;border-radius:8px;transition:transform 160ms var(--out),background-color 160ms ease}
+button:active{transform:scale(.97)}
+button:focus-visible{outline:2px solid var(--sakura);outline-offset:-2px}
+header,footer,#hide{position:fixed;z-index:2;opacity:0;transition:opacity 500ms var(--out)}
+.ready header,.ready footer,.ready #hide{opacity:1}
+header{top:0;left:0;right:0;display:flex;gap:8px 20px;align-items:center;flex-wrap:wrap;padding:calc(12px + env(safe-area-inset-top)) 170px 34px 24px;background:linear-gradient(#2a1420b8,#2a142000);pointer-events:none}
+header>*{pointer-events:auto}
+header h1{font-size:26px}
+nav{display:flex}
+nav button[aria-pressed=true]{background:#ffffff2e}
+#hide{top:calc(12px + env(safe-area-inset-top));right:16px;background:#2a142080}
+footer{left:0;right:0;bottom:0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 24px;align-items:end;padding:56px 24px calc(14px + env(safe-area-inset-bottom));background:linear-gradient(#2a142000,#2a1420d9 62%);pointer-events:none}
+footer>*{pointer-events:auto}
+#now{display:flex;gap:16px;align-items:start;pointer-events:none}
+#now b{font:500 44px/1 "Shippori Mincho",Georgia,serif;color:var(--sakura);font-variant-numeric:tabular-nums}
+#now h2{font-size:24px;margin-bottom:4px}
+#now p{max-width:62ch;color:var(--soft)}
+#act{display:flex;gap:8px}
+#play{background:var(--ink);color:var(--plum);font-weight:700;padding:0 18px}
+#pause{background:#ffffff24}
+#steps{grid-column:1/-1;display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
+#steps::-webkit-scrollbar{display:none}
+#steps button{flex:1 0 90px;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:2px;padding:8px 8px 8px 0;border-radius:0;border-top:3px solid #ffffff3d;text-align:left;font-size:13px;line-height:1.25;color:var(--soft)}
+#steps button.done{border-color:#ffb3c680}
+#steps button[aria-current=step]{border-color:var(--sakura);color:var(--ink)}
+#steps b{font-weight:700;font-variant-numeric:tabular-nums}
+.bare header,.bare footer{opacity:0;visibility:hidden}
+#load{position:fixed;inset:0;z-index:3;display:grid;place-content:center;justify-items:center;gap:14px;text-align:center;padding:24px;background:var(--plum);transition:opacity 700ms var(--out),visibility 0s 700ms}
+#load h1{font-size:44px}
+#load p{color:var(--soft);max-width:44ch}
+#load div{width:220px;height:3px;background:#ffffff2b;overflow:hidden}
+#load i{display:block;height:100%;background:var(--sakura);transform:scaleX(0);transform-origin:left;transition:transform 300ms var(--out)}
+.ready:not(.failed) #load{opacity:0;visibility:hidden}
+.failed #load div{display:none}
+@media(hover:hover) and (pointer:fine){button:hover{background:#ffffff24}#play:hover{background:#ffd9e2}#steps button:hover{background:none;color:var(--ink)}}
+@media(max-width:760px){
+  header{padding:calc(10px + env(safe-area-inset-top)) 12px 30px}header h1{font-size:22px;width:100%}nav button{padding:0 11px}
+  #hide{top:auto;bottom:calc(100% - 46px - env(safe-area-inset-top));right:8px;font-size:13px;padding:0 10px}nav{margin-left:-11px}
+  footer{grid-template-columns:minmax(0,1fr);padding:44px 12px calc(10px + env(safe-area-inset-bottom))}#now{gap:12px}#now b{font-size:34px}#now h2{font-size:20px}#now p{font-size:15px;line-height:1.4}
+  #steps button{flex-basis:92px}
+}
+@media(prefers-reduced-motion:reduce){*{transition-duration:1ms!important}}

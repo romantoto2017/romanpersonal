@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Valle de los cerezos</title>
+<meta name="claude:search" content="Escena 3D interactiva de un valle japonés con cerezos en flor, un estanque con peces koi, un puente rojo y un templo samurái. Se recorre en diez etapas, del boceto con cajas al acabado de cine, y se puede girar la cámara, cambiar de vista y tocar el agua para atraer a los koi. Atardecer rosado y ámbar. También: sakura, cherry blossom valley, three.js, WebGL.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="scene" aria-label="Valle con cerezos, estanque de koi, puente rojo y templo samurái"></canvas>
+<div id="load" role="status"><h1>Valle de los cerezos</h1><p>Preparando el valle</p><div><i></i></div></div>
+<header>
+  <h1>Valle de los cerezos</h1>
+  <nav aria-label="Vistas">
+    <button type="button" data-view="valle">Valle</button><button type="button" data-view="estanque">Estanque</button><button type="button" data-view="puente">Puente</button><button type="button" data-view="templo">Templo</button>
+  </nav>
+</header>
+<button type="button" id="hide">Solo la escena</button>
+<footer>
+  <div id="now" aria-live="polite"><b>09</b><div><h2></h2><p></p></div></div>
+  <div id="act"><button type="button" id="play">Ver la construcción</button><button type="button" id="pause">Pausar</button></div>
+  <div id="steps" aria-label="Pasos"></div>
+</footer>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
