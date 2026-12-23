@@ -12,11 +12,11 @@ const suave = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * 
 export class Jugador {
   constructor(mundo, dificultad = 'superviviente') {
     this.m = mundo; this.dif = DIFICULTAD[dificultad] || DIFICULTAD.superviviente;
-    Object.assign(this, { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, modo: 'pie', gacho: false, enPiso: true, ojos: OJOS, fase: 0, ritmo: 0, golpe: 0, sub: false, salud: 100, hambre: 85, sed: 85, energia: 100, descanso: 100, agotado: false, tiempo: 0, muerto: null, subida: null, sa: 0, caida: 0, grave: 0, sangra: false });
+    Object.assign(this, { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, modo: 'pie', gacho: false, enPiso: true, ojos: OJOS, fase: 0, ritmo: 0, golpe: 0, sub: false, salud: 100, hambre: 85, sed: 85, energia: 100, descanso: 100, agotado: false, tiempo: 0, muerto: null, subida: null, sa: 0, caida: 0, grave: 0, sangra: false, peso: 0, sentado: null, bote: null, sigilo: 1, amenaza: 0 });
     this.ent = { x: 0, y: 0, correr: false, saltar: false, agachar: false, arriba: false };
   }
   guardar() { const { x, y, z, yaw, pitch, salud, hambre, sed, energia, descanso, tiempo } = this; return { x, y, z, yaw, pitch, salud, hambre, sed, energia, descanso, tiempo }; }
-  cargar(d) { for (const k of ['x', 'y', 'z', 'yaw', 'pitch', 'salud', 'hambre', 'sed', 'energia', 'descanso', 'tiempo']) if (Number.isFinite(d?.[k])) this[k] = d[k]; this.modo = 'pie'; this.vx = this.vy = this.vz = 0; }
+  cargar(d) { for (const k of ['x', 'y', 'z', 'yaw', 'pitch', 'salud', 'hambre', 'sed', 'energia', 'descanso', 'tiempo']) if (Number.isFinite(d?.[k])) this[k] = d[k]; this.modo = 'pie'; this.vx = this.vy = this.vz = 0; this.sentado = this.bote = null; }
   // Cambia una barra sin salirse de 0..100
   sumar(k, v) { this[k] = clamp(this[k] + v, 0, 100); }
   // grave junta el daño del cuadro: con eso se decide el destello rojo
@@ -32,6 +32,8 @@ export class Jugador {
     if (this.modo === 'sube') esfuerzo = this.trepada(dt);
     else if (this.modo === 'pared') esfuerzo = this.pared(dt);
     else if (this.modo === 'agua') esfuerzo = this.agua(dt, mx, mz, mando);
+    else if (this.modo === 'bote') esfuerzo = this.remar(dt);
+    else if (this.sentado) esfuerzo = this.sentar(dt, mando);
     else esfuerzo = this.pie(dt, mx, mz, mando);
     this.sub = this.y + this.ojos < -0.04; this.vida(dt, esfuerzo);
   }
@@ -40,9 +42,9 @@ export class Jugador {
     const e = this.ent, m = this.m; let esfuerzo = 0;
     const piso = m.suelo(this.x, this.z, this.y + PASO), hondo = m.agua(this.x, this.z) ? Math.max(0, -Math.max(piso, this.y)) : 0;
     if (e.agachar) this.gacho = true; else if (this.gacho && m.libre(this.x, this.y, this.z, OJOS + 0.12)) this.gacho = false;
-    const corre = e.correr && !this.gacho && !this.agotado && mando > 0.5 && e.y > -0.2 && hondo < 0.6;
+    const corre = e.correr && !this.gacho && !this.agotado && !this.peso && mando > 0.5 && e.y > -0.2 && hondo < 0.6;
     let v = (this.gacho ? VEL.gacho : corre ? VEL.correr : VEL.andar) * mando * (1 - 0.5 * clamp(hondo / 1.2));
-    if (e.y < -0.3) v *= 0.7; if (this.salud < 25) v *= 0.8;
+    if (e.y < -0.3) v *= 0.7; if (this.salud < 25) v *= 0.8; if (this.peso) v *= this.peso > 1 ? 0.62 : 0.80;
     if (this.enPiso && mando > 0.05) { const d = 0.5, h = m.suelo(this.x + mx * d, this.z + mz * d, this.y + PASO); v *= clamp(1 - clamp((h - piso) / d, -1, 1) * 0.55, 0.45, 1.12); }
     const a = 1 - Math.exp(-(this.enPiso ? 10 : 1.4) * dt); this.vx += (mx * v - this.vx) * a; this.vz += (mz * v - this.vz) * a;
     if (corre) esfuerzo = 6.5;
@@ -66,6 +68,18 @@ export class Jugador {
     const vel = Math.hypot(this.vx, this.vz); this.ritmo = this.enPiso ? vel : 0;
     if (this.enPiso) this.fase += dt * vel / (corre ? 2.3 : this.gacho ? 1.1 : 1.5) * Math.PI * 2;
     this.sa = Math.max(0, this.sa - dt * 3.2); const meta = this.gacho ? GACHO : OJOS; this.ojos += (meta - this.ojos) * (1 - Math.exp(-9 * dt)); return esfuerzo;
+  }
+  sentar(dt, mando) {
+    const s = this.sentado, e = this.ent, k = 1 - Math.exp(-7 * dt); if (mando > 0.4 || e.saltar || e.agachar) { e.saltar = false; this.sentado = null; return 0; }
+    this.x += (s.x - this.x) * k; this.z += (s.z - this.z) * k; this.y += (s.y - this.y) * k; this.ojos += (s.ojos - this.ojos) * k; this.vx = this.vz = this.vy = this.ritmo = 0; this.enPiso = true; this.sumar('descanso', 0.10 * dt); return -6;
+  }
+  // Bote: la proa mira a -z local, igual que el jugador. b: { x, z, yaw, v, uso: { v, gira, ojo, flota, largo } }
+  remar(dt) {
+    const b = this.bote, u = b.uso, e = this.ent, m = this.m, l = u.largo || 1.8, hondo = (x, z) => m.agua(x, z) && m.suelo(x, z, 0) < -0.28, rema = Math.abs(e.y) > 0.15 && this.energia > 2;
+    b.v += ((rema ? e.y * u.v * (e.correr && e.y > 0 ? 1.35 : 1) : 0) - b.v) * (1 - Math.exp(-(rema ? 0.9 : 0.35) * dt)); b.w = (b.w || 0) + (-e.x * u.gira - (b.w || 0)) * (1 - Math.exp(-2.2 * dt)); const gira = b.w * dt; b.yaw += gira; this.yaw += gira;
+    const s = -Math.sin(b.yaw), c = -Math.cos(b.yaw), [fx, fz] = m.corriente(b.x, b.z), nx = b.x + (s * b.v + fx * 0.6) * dt, nz = b.z + (c * b.v + fz * 0.6) * dt, sg = b.v < 0 ? -1 : 1; if ((hondo(nx + s * l * 0.8 * sg, nz + c * l * 0.8 * sg) && hondo(nx, nz)) || m.suelo(nx, nz, 0.6) < m.suelo(b.x, b.z, 0.6) - 1e-5) { // también resbala de la orilla al agua
+      b.x = nx; b.z = nz; } else { b.golpeó = Math.abs(b.v); b.v *= -0.15; if (hondo(b.x + fx * dt, b.z + fz * dt)) { b.x += fx * 0.2 * dt; b.z += fz * 0.2 * dt; } }
+    const at = 0.45; this.x = b.x - s * at; this.z = b.z - c * at; this.y = u.flota + 0.1 + Math.sin(this.tiempo * 1.1) * 0.018; this.ojos += (u.ojo - this.ojos) * (1 - Math.exp(-6 * dt)); this.vx = s * b.v; this.vz = c * b.v; this.vy = 0; this.gacho = false; this.enPiso = true; this.ritmo = 0; if (rema || Math.abs(e.x) > 0.3) this.fase += dt * (e.correr ? 2.9 : 2.1); return rema ? (e.correr ? 5 : 1.6) : -4;
   }
   caer(d) { this.caida = d * this.dif.golpe; this.herir(this.caida, 'caida'); this.sa = 1; }
 

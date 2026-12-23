@@ -2,10 +2,10 @@
 import * as THREE from 'three';
 import { T, U, GLOB, FOG, FIELD, rng, noise2, fbm2, clamp, lerp, smooth, vec } from 'selva/core.js';
 import { depthFor } from 'selva/materials.js';
-import { height, waterD, avionLocal } from 'selva/terrain.js';
+import { height, waterD, avionLocal, CAMPOS } from 'selva/terrain.js';
 
 export const PX = 31, PZ = 40, VISTA = 132; // tamaño del parche en metros y distancia a la que la bruma ya tapa todo
-const parche = (x, z) => [Math.floor((x + 62) / PX), Math.floor((z + 33) / PZ)], clave = (i, j) => (i + 500) * 1000 + j + 500;
+export const parche = (x, z) => [Math.floor((x + 62) / PX), Math.floor((z + 33) / PZ)], clave = (i, j) => (i + 500) * 1000 + j + 500;
 export const enValle = (i, j) => i >= 0 && i < 4 && j >= 0 && j < 2;
 const UP = vec(0, 1, 0), _p = vec(), _s = vec(), _q = new THREE.Quaternion(), _t = new THREE.Quaternion(), _e = new THREE.Euler();
 const matriz = (x, y, z, s, yaw, inc = 0, r = null) => { _q.setFromEuler(_e.set(0, yaw, 0)); if (inc) _q.premultiply(_t.setFromUnitVectors(UP, vec(r.range(-inc, inc), 1, r.range(-inc, inc)).normalize())); return new THREE.Matrix4().compose(_p.set(x, y, z), _q, _s.set(s, s, s)); };
@@ -55,9 +55,9 @@ const matrices = (n) => { const a = new THREE.InstancedBufferAttribute(new Float
 export class Campo {
   constructor(scene) {
     this.fotos = new Fotos(scene); this.lejos2 = T.cerca * 2 + 22; this.trozos = new Map(); this.id = {};
-    this.e = FIELD.map(({ m, list, leaves, thin, id }) => {
+    this.e = FIELD.map(({ m, list, leaves, thin, id, trunk }) => {
       const g = m.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); const s = g.boundingSphere, tris = g.index.count / 3, foto = FOTOS.indexOf(id), arbol = !!(leaves || thin || /^p[hm]/.test(id)), n = list.length, cap = id ? Math.max(n, arbol ? 220 : /^[gl]/.test(id) ? T.grass >> 1 : 900) : Math.max(1, n);
-      m.instanceMatrix = matrices(cap); m.count = 0; const o = { m, id, r: s.radius + Math.hypot(s.center.x, s.center.z), rad: s.radius, tris, arbol, foto, cap, near: 1e9, lejos: null, a: 0, b: 0, solo: /^[mp]m?\d/.test(id || '') && foto < 0 };
+      m.instanceMatrix = matrices(cap); m.count = 0; const o = { m, id, trunk, r: s.radius + Math.hypot(s.center.x, s.center.z), rad: s.radius, tris, arbol, foto, cap, near: 1e9, lejos: null, a: 0, b: 0, solo: /^[mp]m?\d/.test(id || '') && foto < 0 };
       const l = leaves === 3 || (leaves && tris > 2500) ? copaLejana(g, leaves, 3, 1.62) : thin;
       if (l) { o.near = T.cerca; o.capL = Math.max(n, id ? 460 : 0); const L = depthFor(new THREE.InstancedMesh(l, m.material, 1)); L.instanceMatrix = matrices(o.capL); L.count = 0; L.castShadow = m.castShadow; L.receiveShadow = true; L.frustumCulled = false; L.layers.mask = m.layers.mask; scene.add(L); o.lejos = L; }
       if (id) this.id[id] = o; return o;
@@ -110,7 +110,7 @@ export class Campo {
 
 /* ---------- Parches ---------- */
 export class Monte {
-  constructor(scene, campo, mat) { Object.assign(this, { scene, campo, mat, h: new Map(), p: new Map(), alNacer: null, alMorir: null }); }
+  constructor(scene, campo, mat) { Object.assign(this, { scene, campo, mat, h: new Map(), p: new Map(), alNacer: null, alMorir: null, claros: [], aldeas: CAMPOS.map((c) => ({ x: c.x, z: c.z, r: c.r + 1.5 })) }); }
   alturas(i, j) { // grilla de 1 m con un borde extra para las normales
     const c = clave(i, j); let A = this.h.get(c); if (A) return A; A = new Float32Array((PX + 3) * (PZ + 3)); const x0 = i * PX - 63, z0 = j * PZ - 34; for (let b = 0, o = 0; b < PZ + 3; b++) for (let a = 0; a < PX + 3; a++) A[o++] = height(x0 + a, z0 + b);
     this.h.set(c, A); return A;
@@ -132,13 +132,15 @@ export class Monte {
   nacer(i, j) {
     const c = clave(i, j), valle = enValle(i, j), q = { c, i, j, malla: valle ? null : this.tierra(i, j), troncos: [] }, L = new Map(), r = rng(((i + 77) * 73856093) ^ ((j + 31) * 19349663)); L.del = true;
     const x0 = i * PX - 62, z0 = j * PZ - 33, pon = (id, M) => { const e = this.campo.id[id]; if (!L.has(e)) L.set(e, []); L.get(e).push(M); }, y = (x, z) => (valle ? height(x, z) : this.altura(x, z));
-    const vedado = (x, z, m) => { if (valle && z < 37 && Math.abs(x) < 50) return true; if (j < 0 && i >= 0 && i < 4) return true; const [ax, az] = avionLocal(x, z); return Math.abs(ax) < 6 + m && az > -14 - m && az < 34 + m; }; // el valle ya trae lo suyo; lugar para los restos del avión
+    const vedado = (x, z, m) => { if (valle && z < 37 && Math.abs(x) < 50) return true; if (j < 0 && i >= 0 && i < 4) return true; if (this.aldeas.some((q) => Math.hypot(q.x - x, q.z - z) < q.r + m) || (m < 0 && this.claros.some((q) => Math.hypot(q.x - x, q.z - z) < q.r))) return true; const [ax, az] = avionLocal(x, z); return Math.abs(ax) < 6 + m && az > -14 - m && az < 34 + m; }; // el valle ya trae lo suyo; lugar para los restos del avión
     const claro = (x, z) => smooth(0.12, 0.34, fbm2(x * 0.021 + 40, z * 0.021 - 9, 2)); // claros naturales, por donde se camina más fácil
     for (let b = 0; b < 7; b++) for (let a = 0; a < 6; a++) {
       const x = x0 + (a + r.range(0.12, 0.88)) * PX / 6, z = z0 + (b + r.range(0.12, 0.88)) * PZ / 7, u = r(), s0 = r(), yaw = r() * 6.28, si = r(); if (vedado(x, z, 1.5) || si < 0.1 + 0.62 * claro(x, z)) continue; const d = waterD(x, z); if (d < 1.4) continue;
       const palma = u > (d < 9 ? 0.72 : 0.88), k = palma ? (s0 < 0.4 ? 'p0' : s0 < 0.7 ? 'p2' : 'p1') : u < 0.2 ? '0' : u < 0.4 ? '1' : u < 0.54 ? '2' : u < 0.66 ? '3' : '4', s = palma ? lerp(0.85, 1.25, r()) : k === '4' ? lerp(0.75, 1.35, s0) : lerp(0.9, 1.5, s0 * s0) * (s0 > 0.955 ? 1.3 : 1), M = matriz(x, y(x, z) - 0.25 * s, z, s, yaw);
-      const [h, m] = palma ? ['ph' + k[1], 'pm' + k[1]] : ['h' + k, 'm' + k]; pon(h, M); pon(m, M); const f = FIELD.find((w) => w.id === m); q.troncos.push({ x, y: y(x, z) - 0.25, z, r: f.trunk * s * 1.15, h: f.tall * s, golpes: 0, palma });
+      const [h, m] = palma ? ['ph' + k[1], 'pm' + k[1]] : ['h' + k, 'm' + k]; pon(h, M); pon(m, M); const f = FIELD.find((w) => w.id === m); q.troncos.push({ x, y: y(x, z) - 0.25, z, r: f.trunk * s * 1.15, h: f.tall * s, golpes: 0, palma, chico: k === '4' });
     }
+    // arbolitos nuevos: finos, para voltear de dos hachazos
+    { const f = FIELD.find((w) => w.id === 'm4'); for (let k = 0; k < 5; k++) { const x = x0 + r() * PX, z = z0 + r() * PZ, s = r.range(0.42, 0.72), yaw = r() * 6.28; if (vedado(x, z, 1) || waterD(x, z) < 1.6 || q.troncos.some((t) => Math.hypot(t.x - x, t.z - z) < t.r + 1.4)) continue; const M = matriz(x, y(x, z) - 0.1, z, s, yaw); pon('h4', M); pon('m4', M); q.troncos.push({ x, y: y(x, z) - 0.1, z, r: f.trunk * s * 1.15, h: f.tall * s, golpes: 0, palma: false, chico: true }); } }
     // sotobosque: más cerrado contra el agua y en manchones
     const zona = (x, z, f, o) => noise2(x * f + o, z * f - o), tupido = (x, z) => 0.3 + 0.45 * smooth(-0.2, 0.4, zona(x, z, 0.09, 4)), sembrar = (n, ids, sMin, sMax, dens, inc, pad = 0.4, baja = 0.03) => { for (let k = 0; k < n; k++) { const x = x0 + r() * PX, z = z0 + r() * PZ, u = r(), s = lerp(sMin, sMax, Math.pow(r(), 1.4)), yaw = r() * 6.28; if (vedado(x, z, -1.6)) continue; const d = waterD(x, z); if (d < pad || u > dens(x, z, d)) continue; pon(ids[k % ids.length], matriz(x, y(x, z) - baja, z, s, yaw, inc, r)); } };
     sembrar(T.ferns * 0.5, ['f0', 'f1'], 0.6, 1.7, (x, z) => tupido(x, z), 0.12);

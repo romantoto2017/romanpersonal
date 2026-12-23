@@ -1,5 +1,5 @@
 // Deja el juego guardado en el teléfono: con internet busca la última versión, sin internet usa la guardada.
-const CAJA = 'amazonical-2';
+const CAJA = 'amazonical-3';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((l) => Promise.all(l.filter((k) => k.startsWith('amazonical-') && k !== CAJA).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', (e) => {

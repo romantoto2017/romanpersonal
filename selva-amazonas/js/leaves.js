@@ -181,7 +181,7 @@ function straw() {
 
 export async function bakeLeaves(tick) {
   TX.leafA = cluster(11, { shape: 'drip', L: 0.235, W: 0.098, arms: 10, gap: 0.105, rosette: 5, cols: GREEN.deep }); // hojas grandes en penacho
-  TX.leafB = cluster(23, { shape: 'ellip', L: 0.135, W: 0.062, arms: 13, gap: 0.062, rosette: 0, cols: GREEN.fresh, reach: 1.0 }); // folíolos chicos, tipo leguminosa await tick();
+  TX.leafB = cluster(23, { shape: 'ellip', L: 0.135, W: 0.062, arms: 13, gap: 0.062, rosette: 0, cols: GREEN.fresh, reach: 1.0 }); await tick(); // folíolos chicos, tipo leguminosa
   TX.fern = fern(); TX.palm = palmFrond(); await tick();
   const tear = rng(3), cuts = Array.from({ length: 18 }, () => [tear(), tear.sign(), tear.range(0.15, 0.65)]);
   TX.banana = single('banana', 1, GREEN.fresh, (t, s) => { let k = 1; for (const [c, sd, d] of cuts) if (Math.sign(s) === sd) k = Math.min(k, 1 - d * Math.max(0, 1 - Math.abs(t - c) * 75)); return k; }, 1, [0.32, 1]);
