@@ -84,13 +84,14 @@ export class Cielo {
     const fase = Math.PI + (((dia * 2 + 3) % 7) - 3) * 0.16, b = a + fase; this.dirLuna.set(Math.cos(b), Math.sin(b), 0.52).normalize(); const N = this.noche = smooth(-5, -14, g), yL = this.dirLuna.y, ll = this.luzLuna = N * smooth(0.02, 0.35, yL);
     const deLuna = g < -7.5, D = deLuna ? this.dirLuna : this.dirSol; U.uSunDir.value.copy(D); if (deLuna && D.y < 0.12) U.uSunDir.value.y = 0.12, U.uSunDir.value.normalize();
     U.uFogCol.value.setRGB(...V[1].map((v, i) => v * (1 + ll * [0.9, 1.1, 1.4][i]))); U.uFogSun.value.setRGB(...V[2]); U.uCenit.value.set(...V[3]); U.uNube.value.set(...V[4]).multiplyScalar(1 + ll); U.uLuz.value.set(...V[5]).multiplyScalar(1 + 0.55 * ll); U.uSol.value = deLuna ? 0 : smooth(-3, 0.5, g);
-    const f = deLuna ? 1.05 * ll : V[7]; this.sun.color.setRGB(...V[6]); this.sun.intensity = f; U.uSunCol.value.setRGB(...V[6]).multiplyScalar(f / 7.2); this.post.out.uniforms.uExp.value = V[8];
+    const f = deLuna ? 1.05 * ll : V[7]; this.sun.color.setRGB(...V[6]); this.sun.intensity = f; U.uSunCol.value.setRGB(...V[6]).multiplyScalar(f / 7.2); this.post.out.uniforms.uExp.value = V[8]; this.post.out.uniforms.uPen.value = 0.62 * N;
     if (N > 0) {
       const l = (h / 24 + 17 / 24) * 2 * Math.PI, la = -3 * Math.PI / 180, X = vec(-Math.sin(l), Math.cos(la) * Math.cos(l), Math.sin(la) * Math.cos(l)), Y = vec(Math.cos(l), Math.cos(la) * Math.sin(l), Math.sin(la) * Math.sin(l)); this.giro.matrix.makeBasis(X, Y, vec(0, Math.sin(la), -Math.cos(la))); this.giro.matrixWorldNeedsUpdate = true;
       this.est.material.uniforms.uN.value = N * (1 - 0.35 * ll); this.est.material.uniforms.uK.value = Math.max(1, alto / 420); this.via.material.uniforms.uN.value = N * (1 - 0.6 * ll);
       const m = this.lunaM, R = Math.tan(2.0 * Math.PI / 180) * 10; m.position.copy(camara.position).add(this.dirLuna); m.scale.setScalar(R); m.quaternion.setFromRotationMatrix(new THREE.Matrix4().lookAt(vec(), this.dirLuna, vec(0.25, 1, -0.35))); m.updateMatrixWorld();
       m.material.uniforms.uL.value.copy(this.dirSol).applyQuaternion(m.quaternion.clone().invert()); m.material.uniforms.uN.value = N; m.material.uniforms.uRojo.value = smooth(0.3, 0.02, yL);
     }
+    this.dome.parent.environmentIntensity = 1.05 * (1 + 4.5 * N); // el mapa de entorno toma el cielo, que de noche es casi negro: sin esto suelo, troncos y brazos no se ven
     this.giro.visible = N > 0.01; this.lunaM.visible = N > 0.01 && yL > -0.03;
     const luz = U.uLuz.value.y; if (luz / this.ultLuz > 1.22 || luz / this.ultLuz < 0.82) { this.ultLuz = luz; this.dome.userData.entorno(); }
     return U.uSunDir.value;

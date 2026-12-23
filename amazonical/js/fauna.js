@@ -6,7 +6,7 @@ import { Bicho } from './bichos.js';
 
 // h: ambiente · n: grupo · f: frecuencia [día, noche] · v: velocidad [paseo, carrera] · ve: a cuántos metros te nota · hp: aguante · d/herida: daño y tipo de herida · cuero/carne/pescado: lo que deja
 export const ESPECIES = {
-  jaguar: { h: 'monte', n: [1, 1], f: [0.35, 0.9], v: [1.05, 7.4], ve: 26, hp: 78, caza: 1, d: 20, herida: 'aranazo', cuero: 1, carne: 4, voz: 'jaguar' },
+  jaguar: { h: 'monte', n: [1, 1], f: [0.25, 0.4], v: [1.05, 7.4], ve: 26, hp: 78, caza: 1, d: 20, herida: 'aranazo', cuero: 1, carne: 4, voz: 'jaguar' },
   tapir: { h: 'monte', n: [1, 1], f: [0.5, 0.9], v: [0.8, 5.6], ve: 15, hp: 110, come: 1, cuero: 1, carne: 6, voz: 'resoplido' },
   pecari: { h: 'monte', n: [3, 5], f: [1, 0.4], v: [0.8, 5.8], ve: 11, hp: 48, come: 1, bravo: 5, d: 8, herida: 'mordida', cuero: 1, carne: 2, voz: 'pecari' },
   corzuela: { h: 'monte', n: [1, 2], f: [1, 0.6], v: [0.8, 8.6], ve: 19, hp: 40, come: 1, baja: 1.5, cuero: 1, carne: 3, voz: 'resoplido' },
@@ -61,7 +61,7 @@ export class Fauna {
   brotar(j, cerca) {
     const no = this.noche > 0.5 ? 1 : 0, cand = Object.entries(ESPECIES).filter(([id, c]) => c.f[no] > 0 && this.geos[id] && this.l.filter((a) => a.e.id === id).length < Math.max(1, c.n[0]) && !(this.ult?.[id] > this.t)); if (!cand.length) return;
     let s = cand.reduce((q, [, c]) => q + c.f[no], 0) * Math.random(), id = cand[0][0]; for (const [k, c] of cand) if ((s -= c.f[no]) <= 0) { id = k; break; }
-    const c = ESPECIES[id]; for (let i = 0; i < 14; i++) { const an = Math.random() * 6.28, d = c.h === 'aire' ? azar(50, 80) : azar(cerca ? 24 : 40, id === 'morpho' || c.v[1] < 1 ? 34 : 70) * (c.v[1] < 1 || id === 'morpho' ? 0.62 : 1), x = j.x + Math.cos(an) * d, z = j.z + Math.sin(an) * d; if (this.sirve(c.h, x, z)) { this.poner(id, x, z); (this.ult ??= {})[id] = this.t + azar(40, 110); return; } }
+    const c = ESPECIES[id]; for (let i = 0; i < 14; i++) { const an = Math.random() * 6.28, d = c.h === 'aire' ? azar(50, 80) : azar(cerca ? 24 : 40, id === 'morpho' || c.v[1] < 1 ? 34 : 70) * (c.v[1] < 1 || id === 'morpho' ? 0.62 : 1), x = j.x + Math.cos(an) * d, z = j.z + Math.sin(an) * d; if (this.sirve(c.h, x, z)) { this.poner(id, x, z); (this.ult ??= {})[id] = this.t + (c.caza ? azar(280, 520) : azar(40, 110)); return; } }
   }
   poner(id, x, z, n) {
     const c = ESPECIES[id], e = this.geos[id], k = n ?? Math.round(azar(...c.n)); let guia = null; const out = [];
@@ -74,13 +74,13 @@ export class Fauna {
   }
   trepar(a, evita) { const L = [...this.w.solido.cercanos(a.p.x, a.p.z)].filter((t) => t.r > 0.13 && !t.palma && t !== evita && Math.hypot(t.x - a.p.x, t.z - a.p.z) < 14 && t.h > 4); if (!L.length) return false; a.tr = L[Math.floor(Math.random() * L.length)]; a.ang = Math.random() * 6.28; a.alt = azar(1.8, Math.min(8, a.tr.h * 0.7)); a.sube = 1; return true; }
   sacar(a) { a.b.m.removeFromParent(); (this.libres[a.e.id] ??= []).push(a.b); this.l.splice(this.l.indexOf(a), 1); }
-  vaciar() { for (const a of [...this.l]) this.sacar(a); this.ult = {}; this.lleno = false; }
+  vaciar() { for (const a of [...this.l]) this.sacar(a); this.ult = {}; this.mudos = {}; this.lleno = false; }
 
   tick(dt, j, noche) {
     this.t += dt; this.noche = noche; this.jx = j.x; this.jz = j.z; this.j = j; if (!this.lleno) { this.lleno = true; for (let i = 0; i < 9; i++) this.brotar(j, true); }
     if ((this.tb = (this.tb || 0) - dt) < 0) { this.tb = 1.6; if (this.l.length < CUPO) this.brotar(j, false); }
     let n = 0; for (const a of [...this.l]) {
-      const dx = j.x - a.p.x, dz = j.z - a.p.z, d = Math.hypot(dx, dz); a.d = d; if (d > (a.c.h === 'aire' ? 130 : 96) || a.fuera) { this.sacar(a); continue; }
+      const dx = j.x - a.p.x, dz = j.z - a.p.z, d = Math.hypot(dx, dz); a.d = d; if (d > (a.c.h === 'aire' ? 130 : 96) || a.fuera || (noche > 0.6 && !a.c.f[1] && d > 38 && a.est !== 'muerto')) { this.sacar(a); continue; }
       if (a.est === 'muerto') this.yacer(a, dt); else { a.enf = Math.max(0, a.enf - dt); if ((a.pien -= dt) < 0) { a.pien = 0.18 + Math.random() * 0.1; this.pensar(a, j, d, dx, dz); } this.mover(a, dt, j, d); }
       const ver = a.e.lista && d < 30 + 45 * a.e.e; a.b.m.visible = ver; if (!ver) continue; a.b.vel = a.v / a.esc; a.b.animar(dt);
       if (n < 40 && !a.e.nada && a.c.h !== 'tronco' && a.e.alto > 0.03 && d < 45) { const y = a.sy ?? a.p.y, al = clamp(1 - (a.p.y - y) / 3); if (al > 0 && !(a.c.h === 'rio')) { const r = a.e.sierpe ? 0 : a.e.e * 0.82, an = Math.max(a.e.medio * 1.9, a.e.pata * 0.5 || 0); if (r) { _u.copy(a.nor || UP); _f.set(Math.sin(a.yaw), 0, Math.cos(a.yaw)); const X = _p.crossVectors(_u, _f).normalize(); _f.crossVectors(X, _u); _m.makeBasis(X, _u, _f); _q.setFromRotationMatrix(_m); this.som.setMatrixAt(n++, _m.compose(_p.set(a.p.x, y + 0.03, a.p.z), _q, _s.set(an * al, 1, r * al))); } } }
@@ -107,7 +107,7 @@ export class Fauna {
     else if (c.pisada) { if (vivo && enAgua && d < c.pisada && a.enf <= 0 && j.y < a.p.y + 0.9) { a.enf = 6; this.cb.ataque(a); huye(); } else this.vagar(a, 0.8); }
     else if (a.est === 'ataca') { a.rumbo = hacia; if (a.t <= 0 || d > 14 || !vivo || enAgua || alt > 2) { cambia('huye', 3); a.rumbo = hacia + Math.PI; } }
     else if (c.bravo && vivo && !enAgua && alt < 1.5 && (d < c.bravo * (j.gacho ? 0.5 : 0.8) || a.bravo)) { cambia('ataca', 5); a.bravo = 0; this.voz(a, 1); for (const o of this.l) if (o.guia === a && o.est !== 'muerto' && Math.random() < 0.6) { o.est = 'ataca'; o.t = 5; } }
-    else if (c.h === 'aire') { if (a.est === 'posado') { if (a.t <= 0 || d < 9) { cambia('vuela', azar(16, 34)); a.rumbo = Math.random() * 6.28; this.voz(a, 0.8); } } else if (a.est === 'vuela') { if (a.guia && a.guia.est !== 'muerto' && this.l.includes(a.guia)) { const g = a.guia; a.rumbo = Math.atan2(g.p.x - a.p.x + 2 * Math.sin(this.l.indexOf(a) * 2.4), g.p.z - a.p.z + 2 * Math.cos(this.l.indexOf(a) * 2.4)); a.cuesta = g.p.y; if (g.est === 'posado' || g.est === 'baja') { a.est = 'baja'; a.palma = this.palma(a); a.t = 12; } } else { if (d > 60) a.rumbo = hacia + azar(-0.5, 0.5); else a.rumbo += azar(-0.35, 0.35); if (a.t <= 0 && !c.plane) { a.palma = this.palma(a); a.palma ? cambia('baja', 14) : cambia('vuela', 14); } } if (Math.random() < 0.02) this.voz(a, 0.9); } else if (a.est === 'baja') { const P = a.palma; if (!P || a.t <= 0) cambia('vuela', 20); else a.rumbo = Math.atan2(P.x - a.p.x, P.z - a.p.z); } }
+    else if (c.h === 'aire') { if (a.est === 'posado') { if (a.t <= 0 || d < 9) { cambia('vuela', azar(16, 34)); a.rumbo = Math.random() * 6.28; this.voz(a, 0.8); } } else if (a.est === 'vuela') { if (a.guia && a.guia.est !== 'muerto' && this.l.includes(a.guia)) { const g = a.guia; a.rumbo = Math.atan2(g.p.x - a.p.x + 2 * Math.sin(this.l.indexOf(a) * 2.4), g.p.z - a.p.z + 2 * Math.cos(this.l.indexOf(a) * 2.4)); a.cuesta = g.p.y; if (g.est === 'posado' || g.est === 'baja') { a.est = 'baja'; a.palma = this.palma(a); a.t = 12; } } else { if (d > 60) a.rumbo = hacia + azar(-0.5, 0.5); else a.rumbo += azar(-0.35, 0.35); if (a.t <= 0 && !c.plane) { a.palma = this.palma(a); a.palma ? cambia('baja', 14) : cambia('vuela', 14); } } if (Math.random() < 0.02) this.voz(a, 0.85); } else if (a.est === 'baja') { const P = a.palma; if (!P || a.t <= 0) cambia('vuela', 20); else a.rumbo = Math.atan2(P.x - a.p.x, P.z - a.p.z); } }
     else if (c.h === 'bajo') { if (a.est === 'posado') { if (a.t <= 0 || d < 1.6) cambia('vuela', azar(8, 20)); } else { a.rumbo += azar(-0.9, 0.9); if (d > 30) a.rumbo = hacia; if (a.t <= 0) cambia('posado', azar(3, 9)); } }
     else if (a.e.salta) { if (d < c.ve || a.t <= 0) { if (a.b.salto <= 0) { a.b.salto = 0.001; a.yaw = a.rumbo = (d < c.ve ? hacia + Math.PI : a.yaw) + azar(-0.6, 0.6); a.dist = d < c.ve ? 0.55 : 0.22; } a.t = azar(4, 14); } }
     else if (c.h === 'tronco') { if (d < ve && a.est !== 'trepa') { cambia('trepa', azar(3, 6)); a.sube = 1; a.ang = Math.atan2(-dx, -dz) + azar(-0.5, 0.5); if (c.v[1] > 0.5) this.voz(a, 0.6); } else if (a.t <= 0) { a.est === 'quieto' ? cambia('anda', azar(2, 5)) : cambia('quieto', azar(2, 9)); a.sube = a.alt > Math.min(9, a.tr.h * 0.75) ? -1 : a.alt < 1.4 ? 1 : Math.random() < 0.5 ? 1 : -1; } }
@@ -158,7 +158,7 @@ export class Fauna {
     let mejor = null, m = 0.70; for (const a of this.l) { if (a.est === 'muerto' || a.d > 2.6 + a.e.e) continue; for (const k of [-0.55, 0, 0.6]) { _p.set(a.p.x + Math.sin(a.yaw) * a.e.e * k, a.p.y + (a.c.h === 'tronco' ? 0 : a.e.alto * 0.5), a.p.z + Math.cos(a.yaw) * a.e.e * k).sub(ojo); const d = _p.length() - a.e.medio; if (d > 2.15) continue; const q = _p.normalize().dot(dir) + (d < 1 ? 0.12 : 0); if (q > m) { m = q; mejor = a; } } }
     if (!mejor) return null; const a = mejor; a.hp -= filo * azar(0.85, 1.2) * (a.est === 'quieto' || a.est === 'anda' ? 1.5 : 1); this.cb.sangre(_p.set(a.p.x, a.p.y + a.e.alto * 0.55, a.p.z)); if (a.hp <= 0) this.matar(a); else { this.voz(a, 1); if (a.c.d && !a.c.pica) { a.est = 'ataca'; a.t = 6; a.bravo = 1; a.enf = Math.max(a.enf, 0.5); } else if (!a.c.pica) { a.est = 'huye'; a.t = 7; a.rumbo = Math.atan2(a.p.x - this.jx, a.p.z - this.jz); } } return a;
   }
-  matar(a) { a.est = 'muerto'; a.t = 0; a.v = 0; a.b.boca = 0; a.b.come = 0; a.vy = 0; this.voz(a, 0.7); if (a.c.h === 'tronco') a.p.addScaledVector(_u.set(Math.sin(a.ang), 0, Math.cos(a.ang)), 0.25); }
+  matar(a) { a.est = 'muerto'; a.t = 0; a.v = 0; a.b.boca = 0; a.b.come = 0; a.vy = 0; this.voz(a, 0.9); if (a.c.h === 'tronco') a.p.addScaledVector(_u.set(Math.sin(a.ang), 0, Math.cos(a.ang)), 0.25); }
   yacer(a, dt) {
     const { b, p, e } = a; a.t += dt; b.muerto = Math.min(1, b.muerto + dt / 0.7); b.aleteo *= 1 - Math.min(1, 6 * dt); if (e.sierpe) { b.cab.alza = 0; if (a.hunde) for (const k of [1]) b.m.position.y -= k * 0; } if (a.t > 260 && !this.usa(a)) a.fuera = true; if (e.sierpe) return;
     const agua = waterD(p.x, p.z) < -0.4 && this.w.solido.terreno(p.x, p.z) < -0.5, piso = agua ? (e.nada ? -0.02 - e.medio * 0.4 : -e.medio * 1.2) : this.suelo(p.x, p.z, p.y + 0.3); if (p.y > piso + 0.02) { a.vy -= (agua ? 3 : 9.8) * dt; p.y = Math.max(piso, p.y + a.vy * dt); } else p.y += (piso - p.y) * (1 - Math.exp(-3 * dt)); a.sy = piso; _f.set(Math.sin(a.yaw), 0, Math.cos(a.yaw)); const n = agua ? UP : this.normal(a, 0.4); _f.addScaledVector(n, -_f.dot(n)).normalize(); b.poner(p, _f, n); if (e.nada && b.muerto) b.m.rotateZ(1.5 * b.muerto * b.lado);
@@ -167,5 +167,7 @@ export class Fauna {
   // Lo que se le puede sacar a un animal muerto que tengas al alcance
   presa(ojo, dir) { let r = null, m = 2.7; for (const a of this.l) { if (a.est !== 'muerto' || a.b.muerto < 0.9) continue; const c = a.resta; if (!(c.cuero + c.carne + c.pescado)) continue; _p.copy(a.p).sub(ojo); const d = _p.length() - a.e.e * 0.4; if (d < m && _p.normalize().dot(dir) > 0.45) { m = d; r = a; } } return r; }
   sacarParte(a) { const c = a.resta, k = c.cuero ? 'cuero' : c.pescado ? 'pescado' : 'carne'; c[k]--; if (k === 'cuero') a.b.m.material = a.e.cruda; if (!(c.cuero + c.carne + c.pescado)) a.fuera = true; return k; }
-  voz(a, vol) { if (a.c.voz && !(a.mudo > this.t)) { a.mudo = this.t + 2.5; this.cb.suena(a.c.voz, a.p, vol); } }
+  voz(a, vol) { // los gritos de susto son de toda la bandada: uno cada tanto, y los pájaros de noche duermen
+    const v = a.c.voz, l = (this.mudos ??= {}); if (!v || a.mudo > this.t || (vol < 0.9 && (l[v] > this.t || (this.noche > 0.6 && a.c.h === 'aire')))) return; a.mudo = this.t + 2.5; l[v] = this.t + azar(22, 50); this.cb.suena(v, a.p, vol);
+  }
 }

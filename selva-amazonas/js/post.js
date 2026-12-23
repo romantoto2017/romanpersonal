@@ -96,7 +96,7 @@ export class Post {
     this.upm = mk(`uniform sampler2D tA,tB;uniform vec2 px;uniform float k;vec3 S(vec2 o){return texture2D(tA,vUv+o*px).rgb;}
       void main(){vec3 o=S(vec2(0))*4.+(S(vec2(-1,0))+S(vec2(1,0))+S(vec2(0,1))+S(vec2(0,-1)))*2.+S(vec2(-1,-1))+S(vec2(1,1))+S(vec2(-1,1))+S(vec2(1,-1));gl_FragColor=vec4(texture2D(tB,vUv).rgb+o/16.*k,1.);}`, { tA: u(null), tB: u(null), px: u(new THREE.Vector2()), k: u(0.85) });
 
-    this.out = mk(/* glsl */`uniform sampler2D tC,tB;uniform vec2 uPx;uniform float uGlow,uExp,uTime,uFxaa,uLook;
+    this.out = mk(/* glsl */`uniform sampler2D tC,tB;uniform vec2 uPx;uniform float uGlow,uExp,uTime,uFxaa,uLook,uPen;
       // AgX (Troy Sobotka), aproximación polinómica
       vec3 agx(vec3 c){
         const mat3 A=mat3(.856627153315983,.137318972929847,.11189821299995,.0951212405381588,.761241990602591,.0767994186031903,.0482516061458583,.101439036467562,.811302368396859);
@@ -117,11 +117,12 @@ export class Post {
         vec3 s=(S(vUv+vec2(uPx.x,0.))+S(vUv-vec2(uPx.x,0.))+S(vUv+vec2(0.,uPx.y))+S(vUv-vec2(0.,uPx.y)))*.25;c+=clamp((c-s)*.35,-c*.16,c*.16);
         c+=texture2D(tB,vUv).rgb*.085*uGlow;
         vec2 q=vUv-.5;c*=1.-dot(q,q)*.55;
-        c=agx(c*uExp);
+        c*=uExp;if(uPen>0.){float l=dot(c,vec3(.25,.65,.10));c=mix(c,l*vec3(.70,.94,1.22),uPen*smoothstep(.55,.04,l));} // con poca luz el ojo casi no ve color
+        c=agx(c);
         float n=fract(sin(dot(gl_FragCoord.xy+fract(uTime)*61.,vec2(12.9898,78.233)))*43758.5453)-.5;
         c=mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(.0031308,c));
         gl_FragColor=vec4(c+n*.013,1.);
-      }`, { tC: u(null), tB: u(null), uPx: com.uPx, uGlow: U.uGlow, uExp: u(1.5), uTime: U.uTime, uFxaa: u(1), uLook: u(0) });
+      }`, { tC: u(null), tB: u(null), uPx: com.uPx, uGlow: U.uGlow, uExp: u(1.5), uTime: U.uTime, uFxaa: u(1), uLook: u(0), uPen: u(0) });
   }
 
   size(w, h) {

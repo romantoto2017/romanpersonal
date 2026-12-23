@@ -39,7 +39,7 @@ export class Mochila {
   // Rectángulo en pantalla de cada montón
   lugares() { return Object.entries(this.cajas).map(([k, b]) => { const xs = [], ys = []; for (const x of [b.min.x, b.max.x]) for (const z of [b.min.z, b.max.z]) { const q = vec(x, (b.min.y + b.max.y) / 2, z).project(this.cam); xs.push((q.x + 1) / 2 * innerWidth); ys.push((1 - q.y) / 2 * innerHeight); } return { k, x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) }; }); }
   dibujar(t) {
-    if (!this.sucia) return; this.sucia = false; const { renderer: r, post } = this.w, viejo = {}, luz = U.uLuz.value.clone(); for (const k of ['uVol', 'uPart', 'uRefl', 'uSub']) { viejo[k] = U[k].value; U[k].value = 0; } U.uLuz.value.set(1, 1, 1); U.uTime.value = t;
-    r.shadowMap.needsUpdate = true; r.setRenderTarget(post.main); r.render(this.s, this.cam); post.render(this.cam, null); r.setRenderTarget(null); for (const k in viejo) U[k].value = viejo[k]; U.uLuz.value.copy(luz);
+    if (!this.sucia) return; this.sucia = false; const { renderer: r, post } = this.w, viejo = {}, luz = U.uLuz.value.clone(); for (const k of ['uVol', 'uPart', 'uRefl', 'uSub']) { viejo[k] = U[k].value; U[k].value = 0; } U.uLuz.value.set(1, 1, 1); U.uTime.value = t; const { uExp, uPen } = post.out.uniforms, e0 = uExp.value, p0 = uPen.value; uExp.value = 1.62; uPen.value = 0;
+    r.shadowMap.needsUpdate = true; r.setRenderTarget(post.main); r.render(this.s, this.cam); post.render(this.cam, null); r.setRenderTarget(null); for (const k in viejo) U[k].value = viejo[k]; U.uLuz.value.copy(luz); uExp.value = e0; uPen.value = p0;
   }
 }
