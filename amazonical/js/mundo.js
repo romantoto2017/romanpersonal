@@ -95,7 +95,7 @@ class Solidos {
     this.troncos = []; this.rocas = [];
     for (const f of FIELD) for (const M of f.trunk || f.rock ? f.list : []) {
       const e = M.elements, s = Math.hypot(e[0], e[1], e[2]), sy = Math.hypot(e[4], e[5], e[6]);
-      if (f.trunk) this.troncos.push({ x: e[12], y: e[13], z: e[14], r: f.trunk * s * 1.15, h: f.tall * sy, golpes: 0 });
+      if (f.trunk) this.troncos.push({ x: e[12], y: e[13], z: e[14], r: f.trunk * s * 1.15, h: f.tall * sy, golpes: 0, palma: /^p/.test(f.id || ''), chico: f.id === 'm4' });
       else if (s > 0.3) this.rocas.push({ x: e[12], y: e[13], z: e[14], sx: s * 0.98, sy: sy * 0.95, sz: Math.hypot(e[8], e[9], e[10]) * 0.98 });
     }
     const { a, b } = BRIDGE; this.pd = { x: b.x - a.x, z: b.z - a.z }; this.pl = Math.hypot(this.pd.x, this.pd.z); this.pd.x /= this.pl; this.pd.z /= this.pl; this.ya = this.terreno(a.x, a.z) + 0.16; this.yb = this.terreno(b.x, b.z) + 0.16;
@@ -125,12 +125,13 @@ class Solidos {
     for (const r of this.rocas) if (Math.abs(x - r.x) < r.sx && Math.abs(z - r.z) < r.sz) { const k = this.alto(r, x, z); if (k <= y && k > h) h = k; }
     if (Math.abs(x - CABIN.x) < 8 && Math.abs(z - CABIN.z) < 8) { const l = this.local(x, z), e = this.escalon(l.x, l.z); if (e !== null && e <= y && e > h) h = e; }
     const p = this.tablero(x, z); if (p.t > -0.03 && p.t < 1.03 && Math.abs(p.s) < 0.86 && p.y <= y && p.y > h) h = p.y;
-    return this.avion ? this.avion.suelo(x, z, y, h) : h;
+    if (this.avion) h = this.avion.suelo(x, z, y, h); return this.obras ? this.obras.suelo(x, z, y, h) : h;
   }
   escalon(x, z) { // piso de la cabaña en mundo, o null
     if (Math.abs(x) < 4.27 && z > -3.27 && z < 3.5) return CABIN.y + F;
     if (x > 0.8 && x < 2.2 && z >= 3.5 && z < 5.5) return CABIN.y + F * (1 - clamp((z - 3.5) / 1.85)); return null;
   }
+  tabla(x, y, z) { const l = this.local(x, z), t = this.tablero(x, z); return this.escalon(l.x, l.z) > y - 0.3 && y > CABIN.y || (t.t > 0 && t.t < 1 && Math.abs(t.s) < 0.86 && Math.abs(t.y - y) < 0.4) || (this.obras?.suelo(x, z, y + 0.3, -1e9) ?? -1e9) > y - 0.3; } // ¿se pisa madera?
   agua(x, z) { return (Math.abs(x) >= 62 || z > rimZ(x)) && this.terreno(x, z) < -0.02; }
   corriente(x, z) { const i = Math.floor((x - FLOW.x0) / FLOW.sx * FLOW.w), j = Math.floor((z - FLOW.z0) / FLOW.sz * FLOW.h); if (i < 0 || j < 0 || i >= FLOW.w || j >= FLOW.h) return corrienteLejos(x, z); const o = (j * FLOW.w + i) * 4, h = THREE.DataUtils.fromHalfFloat; return [h(this.flujo[o]) * 0.75, h(this.flujo[o + 1]) * 0.75]; }
   libre(x, y, z, alto) { // ¿entra un cuerpo parado?
@@ -155,7 +156,7 @@ class Solidos {
     if (Math.abs(p.x) >= 62) p.z = Math.max(p.z, grandeD(p.x, p.z) < 14 ? -45 : 4); // al norte sigue la barranca
     else if (p.y > rimY(p.x) - 1.2 && p.z < rimZ(p.x) + 0.5) { p.x = clamp(p.x, -36, 40); p.z = Math.max(p.z, rimZ(p.x) - 23); }
     else if (p.z < 14) { const z = Math.max(this.frente(p.x, p.y + 0.35), this.frente(p.x, p.y + alto * 0.8)) + RADIO + 0.05; if (p.z < z) p.z = z; }
-    if (p.z > 60 || Math.abs(p.x) > 140) { const g = flujoGrande(p.x, p.z), lado = (p.x - g.s.x) * g.s.tz - (p.z - g.s.z) * g.s.tx; if (g.d < 0 && lado < 0) { p.x = g.s.x; p.z = g.s.z; } } // hasta la mitad del río: la correntada no deja cruzar
+    if (p.z > 60 || Math.abs(p.x) > 140) { const g = flujoGrande(p.x, p.z), lado = (p.x - g.s.x) * g.s.tz - (p.z - g.s.z) * g.s.tx; if (g.d >= 0) p.lejos = lado < 0; else if (p.lejos ? lado > 0 : lado < 0) { p.x = g.s.x; p.z = g.s.z; } } // a nado, hasta la mitad del río: la correntada no deja cruzar. En bote sí
     const redondo = (x, z, r) => { const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz), m = r + RADIO; if (d < m) { const k = d > 1e-4 ? m / d : 0; p.x = x + (k ? dx * k : m); p.z = z + dz * k; } };
     for (const t of this.cercanos(p.x, p.z)) if (Math.abs(p.x - t.x) < 2 && Math.abs(p.z - t.z) < 2 && p.y < t.y + t.h && p.y + alto > t.y) redondo(t.x, t.z, t.r);
     for (const r of this.rocas) {
@@ -163,7 +164,7 @@ class Solidos {
       const borde = Math.sqrt(1 - Math.max(0, k) ** 2), u = (p.x - r.x) / r.sx, w = (p.z - r.z) / r.sz, d = Math.hypot(u, w) || 1e-3, m = borde + 0.2 / Math.min(r.sx, r.sz); if (d < m) { p.x = r.x + u / d * m * r.sx; p.z = r.z + w / d * m * r.sz; }
     }
     if (Math.abs(p.x - CABIN.x) < 8 && Math.abs(p.z - CABIN.z) < 8) this.cabana(p, alto);
-    this.avion?.choque(p, alto);
+    this.avion?.choque(p, alto); this.obras?.choque(p, alto);
     const b = this.tablero(p.x, p.z); if (b.t > -0.01 && b.t < 1.01 && Math.abs(b.s) < 1.05 && p.y > b.y - 0.5 && p.y < b.y + 0.55) { const s = clamp(b.s, -0.6, 0.6) - b.s; if (Math.abs(b.s) < 0.86) { p.x -= s * this.pd.z; p.z += s * this.pd.x; } }
   }
   *cercanos(x, z) { if (Math.abs(x) < 64 && z < 64) yield* this.troncos; yield* this.monte.troncos(x, z); }

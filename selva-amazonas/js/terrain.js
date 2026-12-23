@@ -15,6 +15,9 @@ const GRANDE = T.game ? cauce([[-350, -130, 40], [-318, 0, 38], [-285, 110, 38],
 const COCHA = T.game ? cauce([[92, 150, 7], [84, 122, 10], [98, 92, 11], [130, 80, 11.5], [158, 96, 10], [164, 124, 7]], 40) : [];
 export const AVION = { x: -88, z: 116, rot: 0.55, y: 2.3 }; // donde cayó la cola
 export function avionLocal(x, z) { const c = Math.cos(AVION.rot), s = Math.sin(AVION.rot), dx = x - AVION.x, dz = z - AVION.z; return [dx * c - dz * s, dx * s + dz * c]; }
+// Campamentos del juego: el suelo se aplana. t: aldea de la tribu o campamento abandonado
+export const CAMPOS = T.game ? [[-205, 88, 11, 'aldea'], [-160, 34, 11, 'aldea'], [57, 178, 11, 'aldea'], [212, 74, 11, 'aldea'], [-125, 74, 5, 'campamento'], [-60, 178, 5, 'campamento'], [46, 108, 5, 'campamento'], [125, 118, 5, 'campamento']].map(([x, z, r, t]) => ({ x, z, r, t })) : [];
+let crudo = false;
 export const POOL = { x: 2, z: -21, rx: 25, rz: 8.6 };
 export const FALLS = [{ x: -13.5, w: 1.9, k: 0.55 }, { x: 2, w: 6.0, k: 1 }, { x: 17.5, w: 2.3, k: 0.62 }];
 
@@ -58,6 +61,7 @@ export function height(x, z) {
   }
   const foot = T.game && Math.abs(x) > 62 ? 0 : smooth(7, 0, z - cliffZ(x)); h += foot * (1.6 + noise2(x * 0.3, z * 0.3) * 0.9) * clamp(d / 3);
   const [lx, lz] = cabinLocal(x, z), pad = smooth(7.5, 4.6, Math.hypot(lx, lz * 1.05)); h = lerp(h, CABIN.y, pad * clamp(d / 2));
+  if (!crudo) for (const c of CAMPOS) { const q = Math.hypot(x - c.x, z - c.z); if (q > c.r + 9) continue; if (c.y === undefined) { crudo = true; c.y = 0; for (let i = 0; i < 8; i++) c.y += height(c.x + Math.cos(i * 0.785) * c.r * 0.6, c.z + Math.sin(i * 0.785) * c.r * 0.6) / 8; crudo = false; } h = lerp(h, c.y + fbm2(x * 0.4, z * 0.4, 2) * 0.10, smooth(c.r + 9, c.r, q)); }
   return Math.max(h, 0.02);
 }
 

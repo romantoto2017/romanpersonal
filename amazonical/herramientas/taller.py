@@ -84,6 +84,7 @@ def join(name, objs):
 # ---------- Horneado: mapas de posición, normal, oclusión y parte; el color se pinta en numpy ----------
 def bake(o, size, paint, bump=1.0, ao=.75, margin=.006):
     for q in bpy.context.selected_objects: q.select_set(False)
+    for q in bpy.data.objects: q.hide_render = q is not o  # si no, lo ya hecho le da sombra
     o.select_set(True); bpy.context.view_layer.objects.active = o
     bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=1.15, island_margin=margin, area_weight=.3); bpy.ops.object.mode_set(mode='OBJECT')
     m = bpy.data.materials.new(o.name); m.use_nodes = True; nt = m.node_tree; N, L = nt.nodes, nt.links; o.data.materials.clear(); o.data.materials.append(m); out = N['Material Output']; bsdf = N['Principled BSDF']; geo = N.new('ShaderNodeNewGeometry'); em = N.new('ShaderNodeEmission'); at = N.new('ShaderNodeAttribute'); at.attribute_name = 'parte'
@@ -104,6 +105,7 @@ def bake(o, size, paint, bump=1.0, ao=.75, margin=.006):
     c, no, orm = img('C', srgb, False), img('N', n * .5 + .5, True), img('R', np.dstack([AO, rough, metal]), True)
     L.new(c.outputs[0], bsdf.inputs['Base Color']); nm = N.new('ShaderNodeNormalMap'); L.new(no.outputs[0], nm.inputs['Color']); L.new(nm.outputs[0], bsdf.inputs['Normal']); sp = N.new('ShaderNodeSeparateColor'); L.new(orm.outputs[0], sp.inputs[0]); L.new(sp.outputs[1], bsdf.inputs['Roughness']); L.new(sp.outputs[2], bsdf.inputs['Metallic'])
     for q in (geo, em, at, ti): N.remove(q)
+    for q in bpy.data.objects: q.hide_render = False
     bpy.data.images.remove(im); print(o.name, sum(len(f.vertices) - 2 for f in o.data.polygons), 'tri'); return o
 
 
