@@ -11,7 +11,7 @@ import { cargarBichos } from './bichos.js';
 import { Fauna } from './fauna.js';
 import { cargarGente } from './gente.js';
 import { Avion, PISO, mat4 } from './avion.js';
-import { Intro, despertar, DESPERTAR } from './intro.js';
+import { Intro, Gigante, despertar, DESPERTAR } from './intro.js';
 import { Heridas, TIPOS } from './heridas.js';
 import { Mochila, CENTRO } from './mochila.js';
 import { COSAS, CARGA, RECETAS, posibles, alcanza, sortear, amortigua } from './datos.js';
@@ -29,7 +29,7 @@ import { DIA, horaDe, diaDe, esNoche } from './cielo.js';
 const $ = (id) => document.getElementById(id), calmo = matchMedia('(prefers-reduced-motion: reduce)').matches, Q = new URLSearchParams(location.search), elige = (l) => l[Math.floor(Math.random() * l.length)];
 const RECETA_DE = new Set(RECETAS.flatMap((q) => Object.keys(q.de))), ACC = ['bAccion', 'bAccion2', 'bAccion3'], REBROTE = 700, NUNCA = 1e12, LUGARES = 3, SUELTAS = 160; // segundos de partida hasta que algo juntado vuelve a crecer
 
-let w, fauna, avion, gente, intro, moch, brazos, hombre, mod, tala, fuegos, obras, libro, tiros, plumas, tribu, mapa, j, inv, her, bulto = null, tomados = {}, lugar = 0, estado = 'carga', volver = 'menu', reloj = 0, tarea = null, pintaHer = 0; const S = new Sonido();
+let w, fauna, avion, gente, intro, gigante, moch, brazos, hombre, mod, tala, fuegos, obras, libro, tiros, plumas, tribu, mapa, j, inv, her, bulto = null, tomados = {}, lugar = 0, estado = 'carga', volver = 'menu', reloj = 0, tarea = null, pintaHer = 0; const S = new Sonido();
 const az = (a, b) => a + Math.random() * (b - a), cuantos = (k) => CARGA[k] || (k === 'tronco' ? inv.tronco : Array.isArray(inv[k]) ? inv[k].length : +inv[k] || 0), podrida = (k, i) => !!COSAS[k].fresca && j.tiempo - inv[k][i] > COSAS[k].fresca;
 
 /* ---------- Lo que llevás ---------- */
@@ -118,18 +118,18 @@ function listarPartidas() {
 /* ---------- Cinemática ---------- */
 let fase = null, tDes = 0, listoMonte = false;
 async function verIntro() {
-  ir('cine'); fase = 'avion'; $('telon').style.opacity = 1; $('saltear').hidden = false; listoMonte = false; const p = avion.mundo(0, PISO, DESPERTAR); await intro.empezar(); w.preparar(p).then(() => { listoMonte = true; });
+  ir('cine'); fase = 'avion'; $('telon').style.opacity = 1; $('saltear').hidden = false; listoMonte = false; w.scene.add(gigante.g); gigante.poner(0, avion, w); const p = avion.mundo(0, PISO, DESPERTAR); await intro.empezar(); w.preparar(p).then(() => { listoMonte = true; });
 }
 function alPiso() { if (fase !== 'avion') return; intro.cortar(); fase = 'negro'; $('telon').style.opacity = 1; }
 function finCine() {
   const p = avion.mundo(0.02, PISO, DESPERTAR); Object.assign(j, { x: p.x, z: p.z, y: p.y, yaw: avion.g.rotation.y - 0.58, pitch: -0.62, modo: 'pie', enPiso: true, salud: 62, hambre: 58, sed: 52, energia: 60, descanso: 70, tiempo: 0 }); her.agregar('corte', 0.45); her.l[0].lado = 'L'; her.l[0].a = 0.1; her.l[0].u = 0.55; her.agregar('raspon', 0.4);
-  fase = null; $('saltear').hidden = true; $('telon').style.opacity = 0; document.body.classList.remove('parpadea'); w.camera.rotation.order = 'YXZ'; ir('jugando'); guardar(); avisar('Rescatá a Toñito', 'grande');
+  fase = null; gigante.g.removeFromParent(); $('saltear').hidden = true; $('telon').style.opacity = 0; document.body.classList.remove('parpadea'); w.camera.rotation.order = 'YXZ'; ir('jugando'); guardar(); avisar('Rescatá a Toñito', 'grande');
 }
 $('saltear').onclick = () => { if (fase === 'avion') alPiso(); else if (fase === 'despertar') finCine(); };
 function pasoCine(dt) {
   if (fase === 'avion') { if (intro.tick(dt)) alPiso(); return; }
   if (fase === 'negro') { if (!listoMonte) return; fase = 'despertar'; tDes = 0; document.body.classList.add('parpadea'); $('telon').style.opacity = 0; S.callar(false, 2.5); S.suena('despertar', { vol: 0.7, a: S.cine }); w.rehacerSombras(); return; }
-  if (fase !== 'despertar') return; tDes += dt; const c = w.camera, fin = despertar(tDes, c, avion), fov = c.aspect > 1 ? 60 : 74; if (c.fov !== fov) { c.fov = fov; c.updateProjectionMatrix(); } if (tDes > 6.4 && !pasoCine.q) { pasoCine.q = 1; S.suena('quejido1', { vol: 0.5, a: S.cine }); } if (tDes < 1) pasoCine.q = 0;
+  if (fase !== 'despertar') return; tDes += dt; const c = w.camera, fin = (gigante.poner(tDes, avion, w), despertar(tDes, c, avion)), fov = c.aspect > 1 ? 60 : 74; if (c.fov !== fov) { c.fov = fov; c.updateProjectionMatrix(); } if (tDes > 6.4 && !pasoCine.q) { pasoCine.q = 1; S.suena('quejido1', { vol: 0.5, a: S.cine }); } if (tDes > 0.6 && !pasoCine.g) { pasoCine.g = 1; S.suena('gigante', { vol: 1, a: S.cine }); } if (tDes < 0.5) pasoCine.q = pasoCine.g = 0;
   Object.assign(j, { x: c.position.x, y: c.position.y - 1.6, z: c.position.z, yaw: avion.g.rotation.y }); avion.tick(j, 0); w.dibujar(reloj, false, 0); if (fin) finCine();
 }
 
@@ -391,7 +391,7 @@ function camaraMenu(t) {
 }
 // La antorcha en la mano alumbra de verdad
 let tea = null;
-function antorcha() { const on = COSAS[inv.mano]?.arma.luz && brazos.o?.visible; if (on && !tea) { tea = fuegos.crear(vec(0, 0, 0), 0.22, { humo: 0, luz: 2.2 }); tea.mano = 1; } else if (!on && tea) { tea.v = 0; fuegos.apagar(tea); tea = null; } if (tea) brazos.o.localToWorld(tea.p.set(0, 0.31, 0)); }
+function antorcha() { const on = COSAS[inv.mano]?.arma.luz && brazos.o?.visible; if (on && !tea) { tea = fuegos.crear(vec(0, 0, 0), 0.15, { humo: 0, luz: 2.4 }); tea.mano = 1; } else if (!on && tea) { tea.v = 0; fuegos.apagar(tea); tea = null; } if (tea) brazos.o.localToWorld(tea.p.set(0, 0.235, 0)); }
 function camaraJuego(dt) {
   const c = w.camera, f = j.fase, k = calmo ? 0 : 1, corre = clamp((j.ritmo - 3) / 2), pie = j.modo === 'pie' && j.enPiso, am = pie ? clamp(j.ritmo / 2.5) * (0.022 + 0.028 * corre) * k : 0, lat = Math.cos(f * 0.5) * am * 0.7;
   kfov += ((corre && pie ? 1 : 0) - kfov) * (1 - Math.exp(-5 * dt)); const meta = j.modo === 'pared' ? Math.sin(f) * 0.035 * k : j.modo === 'agua' ? Math.sin(f * 0.5) * 0.02 * k : -j.ent.x * 0.012 * k; incl += (meta - incl) * (1 - Math.exp(-6 * dt)); sacudon = Math.max(0, sacudon - dt * 7);
@@ -451,7 +451,7 @@ const barra = (v, msg) => { $('cargaBar').style.transform = `scaleX(${v})`; if (
 $('gl').addEventListener('webglcontextlost', (e) => { e.preventDefault(); document.body.dataset.estado = 'carga'; barra(1, 'El celular se quedó sin memoria gráfica. Volvé a abrir el juego y elegí rendimiento Fluido.'); });
 mod = await cargarModelos((v) => barra(v * 0.25)); w = await crearMundo($('gl'), (v) => barra(0.25 + v * 0.65)); w.sombras(ajustes.sombras); trozo(mod); mod.objetos.libro = tomo(); fuegos = new Fuegos(w);
 hombre = new Hombre(mod); w.scene.add(hombre.g, w.camera); brazos = new Brazos(mod, w.camera); brazos.g.visible = false; tiros = new Tiros(w, mod, { blancos: victimas, clava: clavada, fuego: incendio, suena: (id, p, vol) => S.suena(id, { p: { x: p.x, y: p.y, z: p.z }, vol }), jugador: (d, t) => { lastimar(d, 'tribu', t.tipo === 'piedra' ? 'raspon' : 'corte', d / 40, t.veneno); sacudon = 1.2; if (t.tipo !== 'piedra') gotas.soltar(_v.copy(ojo).addScaledVector(dir, 0.5), 5, null, 0.7); } }); plumas = new Plumas(w, mod, clavada); tala = new Tala(w, { cae: cayo });
-obras = new Obras(w, mod, fuegos, { suelta: (k, x, z, y) => soltar(k, x, z, y + 0.4), suena: (id, p, vol) => S.suena(id, { p, vol: vol * 1.3 }), victimas, explota: incendio }); libro = new Libro(w, mod, w.camera); libro.suena = () => S.suena('pagina', { vol: 0.45, var: 0.08 }); sembrar(); moch = new Mochila(w, mod, groundMat()); gente = cargarGente(mod.gente); avion = new Avion(mod, gente, w); sembrarAvion(); mapa = new Mapa(w, mod, obras, avion, ponerCosa); intro = new Intro(mod, gente, w, S);
+obras = new Obras(w, mod, fuegos, { suelta: (k, x, z, y) => soltar(k, x, z, y + 0.4), suena: (id, p, vol) => S.suena(id, { p, vol: vol * 1.3 }), victimas, explota: incendio }); libro = new Libro(w, mod, w.camera); libro.suena = () => S.suena('pagina', { vol: 0.45, var: 0.08 }); sembrar(); moch = new Mochila(w, mod, groundMat()); gente = cargarGente(mod.gente); avion = new Avion(mod, gente, w); sembrarAvion(); mapa = new Mapa(w, mod, obras, avion, ponerCosa); gigante = new Gigante(mod.tribu.children.find((c) => c.name === 'guerrero'), gente.nene); intro = new Intro(mod, gente, w, S);
 astillas = new Puñado(new THREE.BoxGeometry(0.045, 0.008, 0.018), 0xc79a62, 0.9); gotas = new Puñado(new THREE.IcosahedronGeometry(0.011, 0), 0x5a0406, 0.7); hojitas = new Puñado(new THREE.PlaneGeometry(0.075, 0.04), 0x4f7426, 1.5); hojitas.m.material.side = THREE.DoubleSide; { const g = new THREE.CylinderGeometry(0.017, 0.017, 1.25, 7), h = new THREE.BoxGeometry(0.13, 0.42, 0.018); remo = new THREE.Group(); for (const [q, y] of [[g, 0.02], [h, -0.72]]) { const m = new THREE.Mesh(q, materiales().palo); m.position.y = y; if (!q.attributes.aF) q.setAttribute('aF', new THREE.Float32BufferAttribute(new Float32Array(q.attributes.position.count * 2).map((_, i) => (i % 2 ? 0.8 : 0)), 2)); remo.add(m); } remo.visible = false; brazos.enCamara(remo); }
 w.monte.alNacer = nacerTrozo; w.monte.alMorir = morirTrozo; for (const q of w.monte.p.values()) nacerTrozo(q);
 fauna = new Fauna(w, await cargarBichos(), { ataque: alAtacar, suena: (id, p, vol = 1) => S.suena(id, { p: p.clone(), vol: vol * 1.2 }), sangre: (p) => gotas.soltar(p, 10), pluma: (p) => plumas.soltar(p) });

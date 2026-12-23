@@ -6,7 +6,7 @@ class Plano {
   pon(m, q) { this.p.push({ m, ...q }); return this; }
   tronco(a, b, r = 0.14, q = {}) { return this.pon('tronco', { a, b, r, ...q }); } // punta: 1 afilado arriba
   palo(a, b, r = 0.022) { return this.pon('palo', { a, b, r }); }
-  hoja(p, d, l = 1.25, w = 0.42, n = V(0, 1, 0)) { return this.pon('hoja', { p, d, l, w, n }); }
+  hoja(p, d, l = 1.25, w = 0.42, n = V(0, 1, 0)) { return this.pon('hoja', { p, d, l, w, nor: n }); }
   piedra(x, y, z, r = 0.17) { return this.pon('piedra', { p: V(x, y, z), r }); }
   nudo(p, eje, r = 0.05) { return this.pon('cuerda', { p, eje, r }); }
   soga(a, b, cae = 0) { return this.pon('cuerda', { a, b, cae }); }

@@ -19,7 +19,7 @@ export class Intro {
   constructor(mod, P, w, S) {
     const s = this.s = new THREE.Scene(), O = mod.objetos, mesh = (n) => O[n].isMesh ? O[n] : O[n].getObjectByProperty('isMesh', true), M = new Map(), r = rng(9); this.w = w; this.S = S; s.environment = w.scene.environment; s.environmentIntensity = 1;
     this.u = { uDia: { value: new THREE.Color(1.15, 1.25, 1.42) }, uSolC: { value: new THREE.Color(2.7, 2.35, 1.85) }, uLuces: { value: 1 }, uRojo: { value: 0 }, uSolD: { value: vec(-0.80, 0.42, 0.34).normalize() } }; const uCab = { value: new THREE.Matrix4() }, mt = (m) => { if (!M.has(m)) M.set(m, enCabina(m, uCab, 0, this.u)); return M.get(m); }, poner = (n, L) => { const i = instancias(mesh(n), L, mt(mesh(n).material)); i.frustumCulled = false; s.add(i); return i; }, filas = Array.from({ length: FILAS }, (_, i) => i);
-    for (const n of ['pared', 'piso', 'techo']) poner(n, [...filas, FILAS].flatMap((i) => [1, 1.006].slice(0, n === 'pared' ? 2 : 1).map((e) => mat4(0, 0, zf(i) + PASO * 0.5, 0, 0, 0, e)))); // la segunda pared, apenas más grande, tapa las hendijas por donde se colaba el cielo poner('asiento', filas.flatMap((i) => [-1, 1].map((k) => mat4(k * 0.835, PISO, zf(i) + 0.10)))); poner('mamparo', [mat4(0, 0, zf(-1) + 0.36), mat4(0, 0, zf(FILAS) + 0.30)]);
+    for (const n of ['pared', 'piso', 'techo']) poner(n, [...filas, FILAS].flatMap((i) => [1, 1.006].slice(0, n === 'pared' ? 2 : 1).map((e) => mat4(0, 0, zf(i) + PASO * 0.5, 0, 0, 0, e)))); poner('asiento', filas.flatMap((i) => [-1, 1].map((k) => mat4(k * 0.835, PISO, zf(i) + 0.10)))); poner('mamparo', [mat4(0, 0, zf(-1) + 0.36), mat4(0, 0, zf(FILAS) + 0.30)]); // la segunda pared, apenas más grande, tapa las hendijas por donde se colaba el cielo
     this.tapas = poner('tapa', [...filas, FILAS].flatMap((i) => [-1, 1].map(() => mat4(0, 0, 0)))); this.abre = [...filas, FILAS].flatMap(() => [0, 1].map(() => ({ t: r() < 0.55 ? 13.4 + r() * 5 : 99, a: 0, v: 0 }))); this.mascaras = poner('mascara', filas.flatMap((i) => [-1, 1].map(() => mat4(0, 0, 0, 0, 0, 0, 0.001)))); this.caen = filas.flatMap((i) => [-1, 1].map((k) => ({ x: k * (0.80 + 0.1 * (r() - 0.5)), z: zf(i) - 0.22, t: 12.7 + r() * 0.9, f: r() * 6 })));
     { const c = (z) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(3, 3), mt(new THREE.MeshLambertMaterial({ color: 0x3c3a36 }))); m.position.set(0, 0, z); s.add(m); }; c(zf(-1) - 0.6); c(zf(FILAS) + 0.7); }
     this.valijas = poner('valija', [0, 1, 2].map(() => mat4(0, 9, 0))); [0x3a4a5c, 0x8a2f22, 0xb8a27a].forEach((c, i) => this.valijas.setColorAt(i, new THREE.Color(c)));
@@ -71,12 +71,30 @@ export class Intro {
   }
 }
 
+// El que se lleva a Toñito: una sombra bordó de tres metros que apenas se distingue.
+export class Gigante {
+  constructor(base, nene) {
+    const conSelva = (s) => { Object.assign(s.uniforms, U); }, g = this.g = new THREE.Group(), P = this.P = new Persona(clonar(base), 'gigante'), m = new THREE.MeshBasicMaterial({ color: 0x3d0309 }); m.onBeforeCompile = conSelva;
+    for (const q of P.mallas) { if (/collar|cinto/.test(q.name)) q.visible = false; q.material = m; q.frustumCulled = false; q.castShadow = false; } P.raiz.scale.set(1.62, 1.86, 1.62); g.add(P.raiz);
+    // Toñito, boca abajo sobre el hombro, con un brazo estirado hacia vos
+    sentar(nene, { root: [0, 0, 0], spine03: [-14, 0, 0], neck01: [-26, 8, 0], head: [-12, 0, 0] }, { upperleg01L: [0.10, -0.74, 0.70], upperleg01R: [-0.10, -0.80, 0.60], lowerleg01L: [0.04, -0.70, 0.55], lowerleg01R: [0, -0.90, 0.30], upperarm01L: [0.35, 0.75, 0.62], lowerarm01L: [0.05, 0.88, 0.49], wristL: [0, 0.88, 0.49], upperarm01R: [-0.45, -0.35, 0.8], lowerarm01R: [0.10, -0.55, 0.8], wristR: [0.1, -0.6, 0.8] }, 0.15);
+    const n = this.nene = nene.hornear(false, (q) => { const c = new THREE.MeshLambertMaterial({ map: q.map, color: 0xb0948c, alphaTest: /Pelo|Pesta|Cejas/i.test(q.name) ? 0.4 : 0 }); c.onBeforeCompile = conSelva; return c; }); n.traverse((q) => { q.castShadow = false; q.frustumCulled = false; }); n.rotation.set(0.96, Math.PI, 0, 'YXZ'); this.cad = nene.cadera; g.add(n); g.visible = false;
+  }
+  // t: el mismo reloj que despertar(); primero parado en el corte, después se aleja
+  poner(t, av, w) {
+    const g = this.g; g.visible = t < 4.9; if (!g.visible) return; const an = smooth(2.3, 2.8, t), u = Math.max(0, t - 2.3) * 0.62, f = u * 6.2832, l = Math.sin(f) * an, z = lerp(-8.1, -14.6, clamp((t - 2.3) / 2.6) * an), p = av.mundo(lerp(0.1, -0.5, an), PISO, z), pi = (s, a, d) => ({ ['upperleg01' + s]: [s === 'L' ? 0.1 : -0.1, -Math.cos(a), Math.sin(a)], ['lowerleg01' + s]: [0, -Math.cos(a - d), Math.sin(a - d)] });
+    g.position.set(p.x, Math.min(p.y, w.solido.terreno(p.x, p.z)), p.z); g.rotation.y = av.g.rotation.y + Math.PI + 0.08 * an; this.P.posar({ root: [5, 0, 0], spine03: [9, -5 * l, 2 * l], neck01: [-3, 3 * l, 0] });
+    this.P.apuntar({ ...pi('L', l * 0.5, 0.12 + 0.7 * an * Math.max(0, Math.cos(f))), ...pi('R', -l * 0.5, 0.12 + 0.7 * an * Math.max(0, -Math.cos(f))), upperarm01R: [-0.24, -1, 0.3 * l + 0.05], lowerarm01R: [-0.06, -1, 0.3 * l + 0.3], wristR: [-0.05, -1, 0.3], upperarm01L: [0.62, -0.55, 0.65], lowerarm01L: [-0.25, 0.85, 0.35], wristL: [-0.5, 0.5, -0.4] });
+    const c = this.P.h.spine01.getWorldPosition(vec()); g.worldToLocal(c); this.nene.position.set(c.x + 0.34, c.y + 0.36, c.z + 0.10).add(vec(0, -this.cad, 0).applyEuler(this.nene.rotation));
+  }
+}
+
 // Despertar: tirado en el pasillo, los párpados pesan, te sentás y te ponés de pie. Mueve solo la cámara y los párpados.
 export const DESPERTAR = -4.25; // lugar del pasillo donde quedás parado, mirando a la azafata
 export function despertar(t, c, av) {
   const k = calmo ? 0.3 : 1, ab = Math.max(0.42 * smooth(0.8, 1.5, t) * smooth(2.3, 1.9, t), 0.75 * smooth(2.7, 3.5, t) * smooth(4.7, 4.3, t), smooth(5.0, 5.9, t)), P = $('parpados').style; P.setProperty('--a', ab.toFixed(3)); P.setProperty('--b', `${(9 * (1 - smooth(1.5, 7, t))).toFixed(1)}px`);
-  // Mirás hacia la cola, de frente a los pasajeros; te sentás, te parás y recién ahí te das vuelta hacia el corte.
-  const se = smooth(6.0, 7.9, t), pi = smooth(9.2, 11.4, t), gi = smooth(11.2, 13.6, t), mar = Math.sin(t * 1.9) * 0.05 * smooth(14.2, 7, t) * k, y = lerp(0.17, 0.80, se) + 0.80 * pi - 0.06 * Math.sin(pi * Math.PI), p = av.mundo(lerp(-0.12, 0.02, se), PISO + y, lerp(-5.0, DESPERTAR, gi) + 0.10 * se - 0.10 * pi); // plano del avión
-  const yaw = Math.PI * (1 + gi) - 0.58 * smooth(0.6, 1, gi) + lerp(-0.42, 0, se) + 0.40 * smooth(7.6, 8.3, t) * smooth(9.8, 9.0, t) - 0.30 * smooth(9.9, 10.5, t) * smooth(11.6, 11.0, t), pit = lerp(0.12, -0.10, se) - 0.40 * Math.sin(pi * Math.PI) * k - 0.62 * smooth(0.45, 1, gi), rol = lerp(1.18, 0, smooth(5.8, 7.8, t)) + mar;
+  // Primero mirás el corte, por donde se lo llevan. Cuando volvés a abrir los ojos, la cabeza cayó hacia la cola, de frente a los pasajeros; te sentás, te parás y recién ahí te das vuelta hacia el corte.
+  const se = smooth(6.0, 7.9, t), pi = smooth(9.2, 11.4, t), gi = smooth(11.2, 13.6, t), mar = Math.sin(t * 1.9) * 0.05 * smooth(14.2, 7, t) * k, y = lerp(0.17, 0.80, se) + 0.80 * pi - 0.06 * Math.sin(pi * Math.PI), mira = t < 4.85 ? 1 : 0, p = av.mundo(lerp(-0.12, 0.02, se), PISO + y, lerp(-5.0, DESPERTAR, gi) + 0.10 * se - 0.10 * pi); // plano del avión
+  const yaw = Math.PI * (1 + Math.max(gi, mira)) - 0.58 * smooth(0.6, 1, gi) + lerp(mira ? 0.10 : -0.42, 0, se) + 0.40 * smooth(7.6, 8.3, t) * smooth(9.8, 9.0, t) - 0.30 * smooth(9.9, 10.5, t) * smooth(11.6, 11.0, t), pit = lerp(mira ? 0.26 : 0.12, -0.10, se) - 0.40 * Math.sin(pi * Math.PI) * k - 0.62 * smooth(0.45, 1, gi), rol = lerp(1.18, 0, smooth(5.8, 7.8, t)) + mar;
   c.position.copy(p); c.quaternion.setFromAxisAngle(vec(0, 1, 0), av.g.rotation.y).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(pit, yaw, rol, 'YXZ'))); return t > 14;
 }
