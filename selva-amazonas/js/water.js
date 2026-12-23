@@ -43,7 +43,7 @@ export function buildWater(scene, flow, R = FLOW) {
         vec3 flatR=mix(vec3(.17,.27,.27)*uLuz,hazeCol(reflect(-V,N))*.75,.35);
         // sin reflejo planar: mapa de entorno capturado una vez, corregido por la posición
         if(uCube>.5){vec3 q=reflect(-V,normalize(mix(vec3(0.,1.,0.),N,.7)));q.y=abs(q.y)+.02;flatR=textureCube(tE,(vW-vec3(4.,0.,-6.))*.035+q).rgb*.92*uLuz;}
-        ${T.game ? 'if(uCube>1.5){vec3 q=reflect(-V,normalize(mix(vec3(0.,1.,0.),N,.7)));q.y=abs(q.y);float mt=smoothstep(.26,.07,q.y+(texture2D(tZ,q.xz*1.7).x-.5)*.16);flatR=mix(mix(hazeCol(q),uCenit*1.1,smoothstep(.1,.8,q.y)),vec3(.050,.072,.030)*uLuz+hazeCol(q)*.13,mt);}' : ''}
+        ${T.game ? `float kr=uCube>1.5?1.:step(.5,uCube)*smoothstep(${(R.z0+R.sz-18).toFixed(1)},${(R.z0+R.sz-1).toFixed(1)},vW.z);if(kr>0.){vec3 q=reflect(-V,normalize(mix(vec3(0.,1.,0.),N,.7)));q.y=abs(q.y);float mt=smoothstep(.26,.07,q.y+(texture2D(tZ,q.xz*1.7).x-.5)*.16);flatR=mix(flatR,mix(mix(hazeCol(q),uCenit*1.1,smoothstep(.1,.8,q.y)),vec3(.050,.072,.030)*uLuz+hazeCol(q)*.13,mt),kr);}` : ''}
         rf=mix(flatR,rf,uRefl);
         // cuerpo del agua
         float dp=max(depth,0.),path=dp/max(V.y,.28);
