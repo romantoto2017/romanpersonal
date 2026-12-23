@@ -79,10 +79,13 @@ async function start() {
   let W = 0, H = 0, scale = 1, cssW = 0, cssH = 0; const maxDpr = Math.min(devicePixelRatio || 1, mobile ? 1.25 : 1.5);
   function resize() {
     cssW = innerWidth; cssH = innerHeight; W = Math.max(2, Math.round(cssW * maxDpr * scale)); H = Math.max(2, Math.round(cssH * maxDpr * scale));
-    renderer.setPixelRatio(1); renderer.setSize(W, H, false); post.size(W, H, mobile ? 0.4 : 0.5, mobile ? 2 : 4); camera.aspect = cssW / cssH; camera.fov = camera.aspect < 0.8 ? 62 : camera.aspect < 1.2 ? 52 : 42; camera.updateProjectionMatrix();
+    renderer.setPixelRatio(1); renderer.setSize(W, H, false); post.size(W, H, mobile ? 0.4 : 0.5, mobile ? 2 : 4); camera.aspect = cssW / cssH;
     bars();
   }
-  const bars = () => { post.fin.uniforms.uBar.value = S.step === 9 && document.body.classList.contains('bare') ? Math.max(0, (1 - camera.aspect / 2.39) / 2) * (camera.aspect > 1) : 0; };
+  const bars = () => { post.fin.uniforms.uBar.value = S.step === 9 && document.body.classList.contains('bare') ? Math.max(0, (1 - camera.aspect / 2.39) / 2) * (camera.aspect > 1) : 0;
+    // Con bandas se abre el lente lo justo para que el encuadre conserve su alto.
+    const f = camera.aspect < 0.8 ? 62 : camera.aspect < 1.2 ? 52 : 42, k = 1 - 2 * post.fin.uniforms.uBar.value;
+    camera.fov = 2 * Math.atan(Math.tan(f * Math.PI / 360) / k) * 180 / Math.PI; camera.updateProjectionMatrix(); };
   function frame(target = null) {
     const s = S.step; scene.updateMatrixWorld(); camera.updateMatrixWorld(); post.camera(camera);
     if (S.dirtyShadow) { renderer.shadowMap.needsUpdate = true; S.dirtyShadow = false; }
