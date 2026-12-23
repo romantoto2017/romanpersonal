@@ -5,12 +5,11 @@ import { clamp, lerp, smooth, vec } from 'selva/core.js';
 import { waterD } from 'selva/terrain.js';
 import { Persona } from './gente.js';
 import { DIA, diaDe } from './cielo.js';
-import { visible } from './datos.js';
+import { visible, fuerza } from './datos.js';
 
 const az = (a, b) => a + Math.random() * (b - a), elige = (l) => l[Math.floor(Math.random() * l.length)], giro = (a) => Math.atan2(Math.sin(a), Math.cos(a)), Q = () => new THREE.Quaternion();
 // a: cómo pelea · hp y daño del día 1
 const GENTE = { guerrero: { a: 'lanza', hp: 78, d: 15, v: 4.7, m: 1 }, cazador: { a: 'arco', hp: 56, d: 14, v: 4.4, m: 1 }, jefe: { a: 'arco', hp: 95, d: 17, v: 4.2, m: 1 }, cazadora: { a: 'piedra', hp: 54, d: 9, v: 4.6, m: 0 }, curandera: { a: 'mano', hp: 50, d: 7, v: 4.3, m: 0 } }, TIPOS = ['cazador', 'cazadora', 'guerrero', 'curandera', 'jefe'];
-export const fuerza = (dia) => Math.min(2.6, 1 + 0.09 * (dia - 1)); // cada día un poco más fuertes
 
 /* ---------- Movimiento: cuadros horneados una vez por persona ---------- */
 const HUESOS = ['root', 'spine03', 'spine01', 'neck01', 'head', ...['L', 'R'].flatMap((s) => ['upperarm01', 'lowerarm01', 'wrist', 'upperleg01', 'lowerleg01', 'foot'].map((b) => b + s))];

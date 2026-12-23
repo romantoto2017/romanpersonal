@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { Jugador } from './js/jugador.js';
 import { Heridas, TIPOS } from './js/heridas.js';
+import { COSAS, RECETAS, posibles, amortigua, fuerza } from './js/datos.js';
+import { OBRAS, CATEGORIAS, deCategoria, plano } from './js/planos.js';
 
 // Piso en y=0; río hondo para x>20; escalón de 1,2 m para x<-20; pared escalable en z=-30, de 20 m.
 const mundo = {
@@ -38,6 +40,16 @@ const pasa = (h, s, mojado) => { let d = 0; for (let i = 0; i < s; i += 1) d += 
 { const h = new Heridas(); for (let i = 0; i < 20; i++) h.agregar('aranazo'); assert.equal(h.l.length, 6, 'tope de heridas'); const g = new Heridas(JSON.parse(JSON.stringify(h.guardar()))); assert.equal(g.l.length, 6); assert.equal(new Heridas([{ tipo: 'nada' }, null]).l.length, 0, 'ignora datos rotos'); assert.equal(new Heridas('x').l.length, 0); }
 { let n = 0; for (let i = 0; i < 400; i++) n += new Heridas().agregar('picadura', 0.3).en < 1e8; assert.ok(n > 40 && n < 160, 'no todas se infectan: ' + n); assert.equal(Object.keys(TIPOS).length, 6); }
 
+// Recetas, armadura y planos
+{ const hay = { palo: 2, piedra: 1, cuerda: 1 }, n = (k) => hay[k] || 0, l = posibles([], n).map((r) => r.id); assert.ok(l.includes('hachaImp') && l.includes('lanza') && !l.includes('arco'), 'solo ofrece lo que alcanza: ' + l); assert.ok(posibles(['palo'], n).some((r) => r.id === 'arco' && !r.ok), 'con algo puesto muestra lo que falta'); assert.equal(posibles(['palo', 'hueso'], n).length, 0, 'mezcla sin receta'); }
+{ const de = (id) => RECETAS.find((r) => r.id === id).de; assert.deepEqual(de('cuerda'), { tela: 7 }); assert.deepEqual(de('armHueso'), { hueso: 6, tela: 3 }); assert.deepEqual(de('armHojas'), { cueroLagarto: 1, hoja: 8 }); assert.deepEqual(de('lanza'), { palo: 2 }); for (const r of RECETAS) for (const k of [r.id, ...Object.keys(r.de)]) assert.ok(COSAS[k], 'receta con algo que no existe: ' + k); assert.ok(COSAS.armHueso.armadura.aguanta > COSAS.armHojas.armadura.aguanta && COSAS.armHojas.armadura.sigilo > COSAS.armHueso.armadura.sigilo, 'hueso protege, hojas esconden'); }
+{ const b = [{ id: 'armHueso', v: 5 }]; const pasa1 = amortigua(b, 2); assert.ok(pasa1 < 2 && b.length === 1, 'frena una parte'); assert.ok(amortigua(b, 40) > 30 && !b.length, 'un golpe grande la rompe'); assert.equal(amortigua([], 10), 10, 'sin armadura pasa todo'); }
+{ const ids = Object.keys(OBRAS), porCat = CATEGORIAS.flatMap(([k]) => { const l = deCategoria(k); assert.ok(l.length || k === 'herramienta', 'categoría vacía: ' + k); return l; }); assert.equal(porCat.length, ids.length, 'cada obra está en una sola página'); for (const id of ids) { const P = plano(id), c = Object.entries(P.costo); assert.ok(P.p.length && c.length, id + ' tiene piezas y costo'); for (const [k, n] of c) assert.ok(COSAS[k] && n > 0, `${id} pide ${k}`); } }
+{ assert.equal(fuerza(1), 1); assert.ok(fuerza(5) > fuerza(2) && fuerza(500) <= 2.6, 'la tribu crece cada día, con tope'); }
+
+// Con troncos al hombro no se corre y se va más lento
+{ const v = (peso) => -corre(nuevo({ peso }), 3, { y: 1, correr: true }).z; assert.ok(v(1) < v(0) * 0.6 && v(2) < v(1), 'el peso frena'); }
+
 const TODOS = readFileSync(new URL('./js/sonido.js', import.meta.url), 'utf8').match(/TODOS = '([^']+)'/)[1].split(' ');
 assert.deepEqual(TODOS.sort(), readdirSync(new URL('./sonidos/', import.meta.url)).map((f) => f.replace('.mp3', '')).sort(), 'la lista de sonidos coincide con la carpeta');
-console.log('jugador, heridas y sonidos: todo bien');
+console.log('jugador, heridas, recetas, planos y sonidos: todo bien');

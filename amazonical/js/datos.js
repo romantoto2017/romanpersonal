@@ -62,3 +62,4 @@ export const LEGENDARIAS = ['katana', 'hachaReal', 'arcoReal', 'motosierra'];
 export function amortigua(bloques, d) { while (bloques.length && d > 0) { const b = bloques[bloques.length - 1], a = COSAS[b.id].armadura, frena = d * a.abs; if (frena < b.v) { b.v -= frena; return d - frena; } d -= b.v; bloques.pop(); } return d; }
 // Cuánto te ven: 1 normal, menos agachado y con hojas encima
 export const visible = (j, bloques) => Math.max(0.12, (j.gacho ? 0.55 : j.ritmo > 3.6 ? 1.25 : 1) - bloques.reduce((a, b) => a + COSAS[b.id].armadura.sigilo, 0));
+export const fuerza = (dia) => Math.min(2.6, 1 + 0.09 * (dia - 1)); // cada día un poco más fuertes
