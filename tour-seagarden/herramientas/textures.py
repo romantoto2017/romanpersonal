@@ -66,13 +66,23 @@ h=np.where(ck,prof(fv,fu),prof(fu,fv)).astype(np.float32)
 c=np.array([42,42,45.])*(.12+.95*h[...,None]);save(c,'wicker');nmap(h*4,1.1,'wicker_n')
 # --- manta: 2.2 m (u, a lo largo de las rayas transversales) x 1.1 ; rayas cada .165 en u
 W,Hh=2640,1024;vv,uu=np.mgrid[0:Hh,0:W].astype(np.float32)
-th=fbm(Hh,W,330,14,3,60,.8);th2=fbm(Hh,W,26,200,3,61,.8);t=np.clip(.5+.3*th+.16*th2,0,1.15)
+th=fbm(Hh,W,560,12,2,60,.8);th2=fbm(Hh,W,26,200,3,61,.8);t=np.clip(.5+.26*th+.05*th2,0,1.15)
 c=mix((98,90,82),(148,138,128),t);per=W/13;wob=fbm(Hh,W,1,5,3,62)*2.5
 d=np.abs(((uu+wob)%per)-per/2);st=1-sm(per*.045,per*.062,d);c=c*(1-st[...,None])+np.array([232,226,216.])*(.93+.05*th[...,None])*st[...,None];save(c,'throw')
 nmap((np.sin(vv*2*np.pi/6.4)+.8*th+1.5*st).astype(np.float32),.3,'throw_n')
-# --- acolchado verde: curvas de nivel cosidas
-S=1024;f=fbm(S,S,3,3,2,70,.45);k=np.abs(np.sin(f*15));h=(1-np.exp(-(k/.33)**2)).astype(np.float32);h2=h*2.6+.35*fbm(S,S,90,90,2,71)
-nmap(h2,.32,'quilt_n');c=np.array([122,132,111.])*(.91+.10*h[...,None])*(1+.03*fbm(S,S,200,200,2,72)[...,None]);save(c,'quilt')
+# --- relieve propio del edredon, las fundas y los almohadones verdes (normales en escala real)
+import sys;sys.path.insert(0,'tools');import costura
+def nreal(H,la,lb,name): h,w=H.shape;H=H.astype(np.float32);gx=cv2.Sobel(H,-1,1,0,scale=.125,borderType=1)*(w/la);gy=cv2.Sobel(H,-1,0,1,scale=.125,borderType=1)*(h/lb);n=np.stack([-gx,-gy,np.ones_like(H)],-1)[::-1];n/=np.linalg.norm(n,axis=-1,keepdims=True);cv2.imwrite(f'tex/{name}.png',np.uint8((n[...,::-1]*.5+.5)*255+.5))   # filas = v creciente
+_,_,g2,d=costura.edredon(2048,2048);nreal(g2-.0012*np.exp(-(d/.004)**2),costura.LA,costura.LB,'duvet_n')
+R_=costura.ruido;h,w=700,1024;b,a=np.mgrid[0:h,0:w].astype(np.float32);bo=np.minimum(np.minimum(a,w-a)/w*.72,np.minimum(b,h-b)/h*.48)
+nreal(.0016*(R_(h,w,9,14,31)+.5*R_(h,w,24,34,32))*(.5+np.exp(-bo/.05)),.72,.48,'funda_n')
+# almohadon .775 x .555 con volado: arcos concentricos cosidos cada 11 mm que fluyen entre si
+h,w=1024,1430;b,a=np.mgrid[0:h,0:w].astype(np.float32);a=a/w*.775;b=b/h*.555;a2=a+.012*R_(h,w,4,5,41);b2=b+.012*R_(h,w,4,5,42);D=[]
+for i in range(-1,6):
+    for k in range(-1,5):D.append(np.hypot((a2-(i+.5*(k%2))*.19)*1.0,(b2-k*.125)*1.25))
+D=np.stack(D);f=-.012*np.log(np.exp(-D/.012).sum(0));l=np.abs((f/.0115)%1-.5)*2;q=np.sqrt(np.clip(1-l**4,0,1))
+bo=np.minimum(np.minimum(a,.775-a),np.minimum(b,.555-b));cos_=np.exp(-((bo-.037)/.0022)**2);H=.0011*q*sm(.034,.042,bo)-.0006*cos_+.0008*R_(h,w,14,20,43)+.0006*R_(h,w,40,58,44)*(.4+np.exp(-np.abs(bo-.037)/.03))
+nreal(H,.775,.555,'quilt_n');c=np.array([100,104,90.])*(.92+.08*np.maximum(q,1-sm(.034,.042,bo))-.06*cos_)[...,None]*(1+.03*fbm(h,w,200,150,2,72)[...,None]);save(c[::-1],'quilt')
 # --- mesa microcemento
 c=np.array([226,222,210.])*(1+.022*fbm(1024,1024,3,3,6,80,.65)[...,None]);save(c,'tabletop')
 # --- alfombra 1.63 x 2.28 (x .87..2.5, y .33..-1.95), 600 px/m
@@ -104,19 +114,38 @@ a=cv2.imread('tex/art0.png')[14:1066,16:838].astype(np.float32);a=(a/255)**.86*2
 t=cv2.imread('tex/tv0.png')[12:680,12:1215].astype(np.float32);t=cv2.bilateralFilter(t,7,24,5)
 lo=cv2.GaussianBlur(t,(0,0),11);ref=cv2.GaussianBlur(np.minimum.reduce([lo,cv2.erode(lo,np.ones((1,221)))]),(0,0),30);w=sm(620,760,np.arange(t.shape[1]))[None,:,None]
 t=t*(1-w)+np.clip(t-lo+ref*1.12,0,255)*w;cv2.imwrite('tex/tv.jpg',np.clip(t,0,255),[1,92])
-# --- edificio de enfrente: x -11.9..15.3, z -19..32, 40 px/m
-q=40;W,Hh=int(27.2*q),int(51*q);c=np.ones((Hh,W,3))*np.array([214,212,200.]);X0=-11.9;Zt=32
-R=lambda x0,x1,z0,z1,col:c.__setitem__((slice(max(0,int((Zt-z1)*q)),max(0,int((Zt-z0)*q))),slice(max(0,int((x0-X0)*q)),int((x1-X0)*q))),np.array(col,float))
-pink=(190,146,132)
-R(-11.9,-11.0,-19,32,pink);R(-6.2,-.2,-19,32,pink);R(6.0,8.0,-19,32,pink);R(14.6,15.3,-19,32,pink)
-rr=np.random.default_rng(5)
+# --- edificio de enfrente: x -12.4..15.3 (los primeros .5 m son el canto en sombra), z -19..32
+q=70;X0,X1,Z0,Zt=-12.4,15.3,-19,32;W,Hh=int((X1-X0)*q),int((Zt-Z0)*q);c=np.ones((Hh,W,3))*np.array([221,220,210.]);rr=np.random.default_rng(5)
+c*=(1+.030*fbm(Hh,W,8,14,6,97,.65)[...,None])*(1+.018*fbm(Hh,W,90,3,3,98)[...,None])   # revoque y chorreado
+def S_(x0,x1,z0,z1):return np.s_[max(0,int(round((Zt-z1)*q))):max(0,int(round((Zt-z0)*q))),max(0,int(round((x0-X0)*q))):int(round((x1-X0)*q))]
+def R(x0,x1,z0,z1,col):c[S_(x0,x1,z0,z1)]=np.array(col,float)
+def Mu(x0,x1,z0,z1,k):c[S_(x0,x1,z0,z1)]*=k
+pink=np.array([196,152,139.])/np.array([221,220,210.])
+def ventana(x0,x1,z0,z1,hojas,persiana=0,trav=0):
+    Mu(x0-.05,x1+.05,z0-.9,z0-.07,np.linspace(.94,1,S_(0,1,z0-.9,z0-.07)[0].stop-S_(0,1,z0-.9,z0-.07)[0].start)[:c[S_(x0-.05,x1+.05,z0-.9,z0-.07)].shape[0],None,None] if z1<Zt and z0-.9>Z0 else 1)
+    R(x0-.07,x1+.07,z0-.08,z0,(236,234,226));Mu(x0-.07,x1+.07,z0-.13,z0-.08,.72)   # alfeizar y su sombra
+    e=c[S_(x0,x1,z0,z1)];h,w=e.shape[:2]
+    if not h:return
+    v=np.linspace(0,1,h)[:,None,None];tn=rr.uniform(.75,1.15);e[:]=(np.array([92,108,112.])*(1-v)+np.array([58,68,70.])*v)*tn
+    if rr.random()<.6:   # cortina detras del vidrio
+        k=int(w*rr.uniform(.2,.55));u=np.arange(k)[None,:,None];e[:,:k]=e[:,:k]*.45+np.array([196,198,192.])*.55*(.93+.07*np.sin(u*.9))
+    if persiana:
+        k=int(h*persiana);y=np.arange(k)[:,None,None];e[:k]=np.array([222,217,200.])*(.90+.10*(y%4>0))
+    fr=(230,230,226);m=max(2,int(.045*q));e[:m]=fr;e[-m:]=fr;e[:,:m]=fr;e[:,-m:]=fr
+    for i in range(1,hojas):x=int(w*i/hojas);e[:,x-m//2:x+m-m//2]=fr
+    if trav:y=int(h*trav);e[y:y+m]=fr
+    s=int(.16*q);e[:s]*=np.linspace(.50,.95,s)[:min(s,h),None,None];s=int(.07*q);e[:,:s]*=.72   # sombra del hueco
+def aire(x,z):R(x,x+.78,z,z+.55,(232,232,228));Mu(x,x+.78,z-.12,z,.7);Mu(x+.08,x+.52,z+.07,z+.48,.80);R(x+.78,x+.82,z,z+.55,(170,170,166))
+for x0,x1 in((-12.4,-11),(-6.2,-.2),(6,8),(14.5,15.3)):Mu(x0,x1,Z0,Zt,pink)
 for f in range(-7,12):
-    z=f*2.8+.55
-    for x0,x1,h0,h1 in((-7.5,-7.0,.6,2.0),(-5.9,-3.7,.35,2.15),(-3.1,.0-.45,.35,2.15),(6.7,7.2,.6,2.0),(8.8,9.4,.7,1.9)):
-        R(x0-.06,x1+.06,z+h0-.06,z+h1+.06,(226,224,218));g0=np.array([98,112,112.])*rr.uniform(.7,1.25);R(x0,x1,z+h0,z+h1,g0)
-        if x1-x0>1:
-            if rr.random()<.55:R(x0,x1,z+h0+.8,z+h1,(206,204,190))
-            for m_ in(.33,.66):R(x0+(x1-x0)*m_-.03,x0+(x1-x0)*m_+.03,z+h0,z+h1,(226,224,218))
-            R(x0,x1,z+h0+.55,z+h0+.62,(226,224,218))
-    R(.6,1.5,z+.5,z+1.1,(205,205,200));R(.75,1.15,z+.55,z+1.05,(120,122,122));R(2.6,3.4,z+.8,z+1.9,(112,122,122));R(-6.2,-.2,z-.12,z,(168,126,114))
-c*=(1+.035*fbm(Hh,W,8,16,5,97,.6)[...,None])*(1+.02*fbm(Hh,W,60,5,2,98)[...,None]);save(c,'facade')
+    z=f*2.8
+    Mu(X0,X1,z-.015,z+.015,.93)
+    for x0,x1 in((-12.4,-11),(14.5,15.3)):Mu(x0,x1,z-.02,z+.02,.72);Mu(x0,x1,z+1.38,z+1.41,.84)   # juntas de los pilares
+    Mu(-6.2,-.2,z-.02,z+.30,.90);Mu(-6.2,-.2,z-.05,z-.02,.62);Mu(-3.42,-3.38,z+.3,z+2.75,.7)
+    pe=lambda p:rr.uniform(.35,1) if rr.random()<p else 0
+    ventana(-7.55,-7.0,z+.75,z+2.05,1);ventana(-5.85,-3.65,z+.55,z+2.35,3,0,.62);ventana(-3.15,-.5,z+.55,z+2.35,3,pe(.25),.62)
+    ventana(.55,1.05,z+1.0,z+1.95,1);aire(.45,z+.25) if rr.random()<.7 else None
+    ventana(1.75,3.05,z+.95,z+2.05,2,pe(.3));ventana(3.75,5.65,z+.95,z+2.1,3,pe(.65));aire(2.0,z+.2) if rr.random()<.3 else None
+    ventana(6.72,7.26,z+.7,z+2.0,1);ventana(8.85,9.4,z+.7,z+2.0,1)
+Mu(X0,-11.92,Z0,Zt,.70)
+save(c,'facade',86)

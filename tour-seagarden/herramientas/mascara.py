@@ -1,7 +1,7 @@
 # que texeles caen de verdad dentro de una cara -> rec/ms_<atlas>_<R>.npy
 import bpy,os,sys,numpy as np
 R=int(sys.argv[1]);bpy.ops.wm.open_mainfile(filepath=os.path.abspath('rec/bake.blend'))
-for n in('sala','mueble','extra'):
+for n in sys.argv[2:] or('sala','mueble','extra'):
     me=bpy.data.objects['AT_'+n].data;me.calc_loop_triangles();N=len(me.loop_triangles);L=np.empty(N*3,np.int32);me.loop_triangles.foreach_get('loops',L);u=np.empty(len(me.loops)*2,np.float32);me.uv_layers['LM'].data.foreach_get('uv',u)
     T=u.reshape(-1,2)[L].reshape(-1,3,2).astype(np.float64)*[R,-R]+[0,R]-.5;lo=np.floor(T.min(1)).astype(int);sz=(np.ceil(T.max(1))-lo).max(1).astype(int)+1;m=np.zeros((R,R),bool)
     k=2

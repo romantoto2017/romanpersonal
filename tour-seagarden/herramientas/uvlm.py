@@ -3,7 +3,19 @@ import sys;sys.path.insert(0,'tools')
 import bpy,bmesh,os,math,time,numpy as np
 bpy.ops.wm.open_mainfile(filepath=os.path.abspath('rec/casa.blend'))
 AT={'sala':['sala'],'mueble':['mueble'],'extra':['bano','balcon']}
-NO={'fuera','vidrio','espejo'}
+SOLO=sys.argv[1:]
+if SOLO:   # rehace solo esos atlas; los demas (y su luz ya horneada) salen de bake_final.blend
+    AT={k:AT[k] for k in SOLO};bpy.ops.wm.open_mainfile(filepath=os.path.abspath('rec/bake_final.blend'))
+    for o in list(bpy.data.objects):
+        if o['grp'] in SOLO+['fuera','luz','nada']:bpy.data.objects.remove(o)
+    viejos={m.name:m for m in bpy.data.materials};quedan=set(bpy.data.objects)
+    with bpy.data.libraries.load(os.path.abspath('rec/casa.blend')) as (de,a):a.objects=list(de.objects)
+    for o in a.objects:
+        if o['grp'] in SOLO+['fuera']:bpy.context.scene.collection.objects.link(o)
+        else:bpy.data.objects.remove(o)
+    for m in list(bpy.data.materials):   # manda el material nuevo
+        b=m.name.rsplit('.',1)[0]
+        if m not in viejos.values() and b in viejos and b!=m.name:v=viejos.pop(b);v.user_remap(m);bpy.data.materials.remove(v);m.name=b
 V=bpy.context.view_layer
 def sel(os_): 
     bpy.ops.object.select_all(action='DESELECT')
@@ -12,6 +24,7 @@ def sel(os_):
 # region (para reflejos) por cara: atributo entero
 REG={'sala':0,'mueble':0,'bano':1,'balcon':2,'vidrio':0,'espejo':1,'fuera':3}
 for o in bpy.data.objects:
+    if SOLO and o in quedan:continue
     me=o.data;a=me.attributes.new('reg','INT','FACE');a.data.foreach_set('value',[REG[o['grp']]]*len(me.polygons));l=me.uv_layers.new(name='LM')
 # --- quitar caras que nadie puede ver
 from mathutils.bvhtree import BVHTree
@@ -38,7 +51,7 @@ def ve(P,n,cs):
                 k+=1
                 if k>2:return k
     return k
-for o in list(bpy.data.objects):
+for o in [] if SOLO else list(bpy.data.objects):
     tela=o.name.split('.')[0] in TELA
     if o['grp'] not in('sala','bano','balcon'):continue
     me=o.data;cs=CAM['b2'] if o['grp']=='sala' else CAM[o['grp']];bm=bmesh.new();bm.from_mesh(me);bm.faces.ensure_lookup_table();kill=[];flip=[]
@@ -62,18 +75,13 @@ print('caras ocultas',k1,'de',k0,round(time.time()-t,1),flush=True)
 for n,gs in AT.items():
     t=time.time();os_=[o for o in bpy.data.objects if o['grp'] in gs]
     # objetos con despliegue propio conservan su isla (telas), el resto smart project
-    own=[o for o in os_ if o.name.split('.')[0] in('duv','manta','cort','cort2','bc1','bc2','pol','alf','ln','sr','sr2','bq')]
+    own=[o for o in os_ if o.name.split('.')[0] in('duv','manta','al1','al2','ag1','ag2','al1d','al2d','ag1d','ag2d','cort','cort2','bc1','bc2','pol','alf','ln','sr','sr2','bq')]
     rest=[o for o in os_ if o not in own]
     for o in own+rest:o.data.uv_layers.active=o.data.uv_layers['LM']
     sel(rest);bpy.ops.object.mode_set(mode='EDIT');bpy.ops.mesh.select_all(action='SELECT');bpy.ops.uv.smart_project(angle_limit=math.radians(60),island_margin=0,area_weight=.3,scale_to_bounds=False);bpy.ops.object.mode_set(mode='OBJECT')
     for o in own:
         me=o.data;a=np.empty(len(me.loops)*2,np.float32);me.uv_layers['UVMap'].data.foreach_get('uv',a)
-        if o.name.split('.')[0] in('duv','manta'):   # dos caras del grosor: separar islas
-            a=a.reshape(-1,2);nv=len(me.vertices);pass;a=a.ravel()
         me.uv_layers['LM'].data.foreach_set('uv',a)
-    solid=[o for o in own if o.name.split('.')[0] in('duv','manta')]
-    if solid:
-        sel(solid);bpy.ops.object.mode_set(mode='EDIT');bpy.ops.mesh.select_all(action='SELECT');bpy.ops.uv.smart_project(angle_limit=math.radians(80),island_margin=0,area_weight=0);bpy.ops.object.mode_set(mode='OBJECT')
     sel(own+rest);V.objects.active=os_[0];bpy.ops.object.join();j=V.objects.active;j.name='AT_'+n;j['grp']=n
     j.data.uv_layers.active=j.data.uv_layers['LM']
     bpy.ops.object.mode_set(mode='EDIT');bpy.ops.mesh.select_all(action='SELECT');bpy.ops.uv.select_all(action='SELECT');bpy.ops.uv.average_islands_scale();bpy.ops.uv.pack_islands(rotate=True,rotate_method='AXIS_ALIGNED',margin_method='FRACTION',margin=.0012,shape_method='AABB');bpy.ops.object.mode_set(mode='OBJECT')

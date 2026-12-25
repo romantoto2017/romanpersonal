@@ -67,4 +67,4 @@ export async function cargar(renderer,avance){
       this.env=nu.map(e=>e.texture);for(const m of mats){m.envMap=nu[m.userData.reg].texture;m.needsUpdate=true}viejos.forEach(e=>e.dispose());viejos=nu}
     pm.dispose();renderer.toneMapping=tm}};
 }
-export const PESO={total:17502524};
+export const PESO={total:16437333};

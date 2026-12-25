@@ -10,8 +10,8 @@ M('negro',(17,17,18),.45);M('negrobr',(10,10,12),.07);M('aluminio',(30,32,36),.4
 M('cuarzo',(233,230,224),.28);M('zocalo',(225,224,220),.5);M('salpicadero',(226,223,217),.12)
 M('mesa',tex='tabletop.jpg',r=.45,tile=1.2);M('roble2',tex='oak2.jpg',nrm='oak_n.png',ns=.35,r=.42,tile=.8);M('roble',tex='oak.jpg',nrm='oak_n.png',ns=.35,r=.5,tile=.8);M('madera',(122,68,42),.4);M('cedro',(158,94,62),.45)
 M('silla',(106,56,47),.85,nrm='weave_n.png',ns=.4,tile=.16,spec=.25);M('cortina',(186,176,165),.9,nrm='weave_n.png',ns=.5,tile=.2,spec=.2);M('blackout',(222,222,222),.8)
-M('acolchado',(238,238,240),.88,nrm='weave_n.png',ns=.18,tile=.25,spec=.2);M('sabana',(224,222,236),.88,nrm='weave_n.png',ns=.15,tile=.2,spec=.2);M('manta',tex='throw.jpg',nrm='throw_n.png',ns=.8,r=.95,spec=.15)
-M('quilt',tex='quilt.jpg',nrm='quilt_n.png',ns=.9,r=.85,spec=.2);M('cuadro',tex='art.jpg',r=.6);M('marcoc',(112,92,72),.5);M('alfombra',tex='rug.jpg',nrm='rug_n.png',ns=.6,r=1,spec=.1)
+M('acolchado',(238,238,240),.88,nrm='weave_n.png',ns=.18,tile=.25,spec=.2);M('edredon',(238,238,240),.88,nrm='duvet_n.png',ns=1.8,spec=.2);M('funda',(238,238,240),.88,nrm='funda_n.png',ns=1,spec=.2);M('sabana',(224,222,236),.88,nrm='weave_n.png',ns=.15,tile=.2,spec=.2);M('manta',tex='throw.jpg',nrm='throw_n.png',ns=.8,r=.95,spec=.15)
+M('quilt',tex='quilt.jpg',nrm='quilt_n.png',ns=1.5,r=.85,spec=.2);M('cuadro',tex='art.jpg',r=.6);M('marcoc',(112,92,72),.5);M('alfombra',tex='rug.jpg',nrm='rug_n.png',ns=.6,r=1,spec=.1)
 M('pana',(212,194,164),.9,nrm='cord_n.png',ns=.6,tile=.16,spec=.2);M('pantalla',tex='tv.jpg',r=.12);M('marmolp',(232,230,226),.2,tex='marble2.jpg',tile=1.2)
 M('marmol',tex='marble.jpg',r=.22,tile=1.2);M('marmolpiso',tex='marble2.jpg',r=.16,tile=1.2);M('junta',(196,193,187),.8);M('loza',(240,240,238),.08)
 M('espejo',(235,238,238),.02,1);M('vidrio',(235,242,240),.0,glass=1);M('cristal',(250,250,250),.03,glass=1);M('ambar',(52,20,8),.12);M('verdeliq',(196,204,80),.1)
@@ -233,50 +233,63 @@ lathe('bq_i','madera',[(.0,.0),(.152,0),(.152,.012)],(sx,sy,.318),40)
 for a in(45,135,225,315):
     q=math.radians(a+10);c,s=math.cos(q),math.sin(q);tube('bq_p','madera',[(sx+.10*c,sy+.10*s,.325),(sx+.165*c,sy+.165*s,.012)],lambda t:.0185-.0075*t,14)
 # ---------------- cama
-D=np.load('rec/duvet.npz');v=D['v'];NU,NV=int(D['nu']),int(D['nv'])
-du=grid('duv','acolchado',lambda a,b:(0,0,0),NU,NV,uv=lambda a,b:(a*2.42/.25,b*2.62/.25))
-v[:,2]=np.where(v[:,2]<.57,.57-(.57-v[:,2])*.74,v[:,2])  # largo visto en las fotos: asoma la pollera
-for a,b in zip(du.data.vertices,v):a.co=b
-du.data.update();nn=[p.normal.copy() for p in du.data.vertices]
-for i,p in enumerate(du.data.vertices):
-    a=(i%(NU+1))/NU*2.31;b=(i//(NU+1))/NV*2.42;aa=a+.035*math.sin(b*7);bb=b+.03*math.sin(a*8+1)
-    d=min(abs((aa+.13)%.44-.22),abs((bb+.05)%.44-.22)) ;d=min(abs(((aa+.2)%.44)-.22+0),1);d1=min((aa+.02)%.44,.44-(aa+.02)%.44);d2=min((bb+.2)%.44,.44-(bb+.2)%.44);d=min(d1,d2)
-    hg=min(1,max(0,(.56-p.co.z)/.22));p.co+=nn[i]*hg*(.016+.013*nz((a*5,b*5,8),1)+.007*nz((a*11,b*11,3),1));p.co+=nn[i]*(.040*(1-math.exp(-(d/.045)**1.2))+.006*nz((a,b,0),7)+.004*nz((a*1.5,b*5,2),6)+.008)
-du.data.update();m=du.modifiers.new('s','SOLIDIFY');m.thickness=.012;m.offset=-1;m=du.modifiers.new('u','SUBSURF');m.levels=1;m.render_levels=1
-T_=np.load('rec/throw.npz');v=T_['v'];NU,NV=int(T_['nu']),int(T_['nv'])
+import cv2,costura
 from mathutils.bvhtree import BVHTree
-dg=bpy.context.evaluated_depsgraph_get();bv=BVHTree.FromObject(du,dg)
-th=grid('manta','manta',lambda a,b:(0,0,0),NU,NV,uv=lambda a,b:(b*2.58/2.2,a*.82/.86))
-for a,b in zip(th.data.vertices,v):
-    p=Vector(b);loc,n,_,dd=bv.find_nearest(p,.2)
-    if loc and (p-loc).dot(n)<.010: p=loc+n*.010
-    a.co=p
-th.data.update();m=th.modifiers.new('sm','SMOOTH');m.factor=.4;m.iterations=2;m=th.modifiers.new('s','SOLIDIFY');m.thickness=.006;m.offset=1;m=th.modifiers.new('u','SUBSURF');m.levels=1;m.render_levels=1
-def almoh(n,mat,w,h,t,c,rx,rz,uvs,fl=0,seed=0):
-    V=[];U=[];k=48;F=[]
-    for s in(1,-1):
-        for j in range(k+1):
-            for i in range(k+1):
-                a=2*i/k-1;b=2*j/k-1;e=max(0,(1-abs(a)**2.6))*max(0,(1-abs(b)**2.6));q=(1-.075*(1-b*b)*abs(a)**3);q2=(1-.10*(1-a*a)*abs(b)**3)
-                z=t*.5*e**.46+.012*nz((a*1.6,b*1.6,seed),1.4)*e**.3+.010*nz((a*4,b*4,seed+3),1)*(1-e)*min(1,e*9)
-                V.append((a*w/2*q,b*h/2*q2,s*max(z,.0)+0));U.append((i/k*w/uvs,j/k*h/uvs))
-    o=(k+1)**2
-    for j in range(k):
-        for i in range(k): p=j*(k+1)+i;F.append((p,p+1,p+k+2,p+k+1));F.append((o+p,o+p+k+1,o+p+k+2,o+p+1))
-    ob=obj(n,V,F,mat,U,True)
-    if fl:
-        r=[];pts=[(-1+2*i/60,-1) for i in range(60)]+[(1,-1+2*i/44) for i in range(44)]+[(1-2*i/60,1) for i in range(60)]+[(-1,1-2*i/44) for i in range(44)];VV=[];UU=[]
-        for a,b in pts:
-            q=(1-.075*(1-b*b)*abs(a)**3);q2=(1-.10*(1-a*a)*abs(b)**3);sc=.018+.010*abs(math.sin((a*w+b*h)*22))
-            for e,zz in((-.012,0),(1,.004*math.sin(a*25+b*21))): VV.append(((a*w/2*q)+(sc*e if e>0 else e)*(1 if a>.999 else -1 if a<-.999 else a*.9),(b*h/2*q2)+(sc*e if e>0 else e)*(1 if b>.999 else -1 if b<-.999 else b*.9),zz));UU.append(((a+1)/2*w/uvs,(b+1)/2*h/uvs))
-        N=len(pts);r=obj(n+'f',VV,[(2*i,2*i+1,2*((i+1)%N)+1,2*((i+1)%N)) for i in range(N)],mat,UU,True);m=r.modifiers.new('s','SOLIDIFY');m.thickness=.007;m.offset=0
-    obs=[ob]+([r] if fl else [])
+def nrm(P):
+    n=np.cross(np.gradient(P,axis=1),np.gradient(P,axis=0));return n/np.maximum(np.linalg.norm(n,axis=-1,keepdims=True),1e-9)
+def tela(n,mat,P,r,su=1,sv=1):
+    """grilla P[fila,col] de una sola cara con el borde doblado hacia abajo: una isla de luz, sin canto cosido"""
+    H,W=P.shape[:2];N=nrm(P);u=np.linspace(0,1,W);v=np.linspace(0,1,H);A=[(math.sin(q)*r,(1-math.cos(q))*r) for q in(.8,1.57,2.4,3.14)]+[(-r*2,2*r)]
+    for ax in(1,0):
+        P,N=[q.swapaxes(0,ax) for q in(P,N)];t=u if ax else v;L=np.linalg.norm(np.diff(P,axis=0),axis=-1).mean()*(len(t)-1)
+        for lado in(0,1):
+            e,d,m=(P[-1],P[-1]-P[-3],N[-1]) if lado else (P[0],P[0]-P[2],N[0]);d/=np.maximum(np.linalg.norm(d,axis=-1,keepdims=True),1e-9);d,m=[cv2.GaussianBlur(q[None],(0,0),5,borderType=cv2.BORDER_REPLICATE)[0] for q in(d,m)];m/=np.maximum(np.linalg.norm(m,axis=-1,keepdims=True),1e-9);d=d-m*(d*m).sum(-1,keepdims=True);d/=np.maximum(np.linalg.norm(d,axis=-1,keepdims=True),1e-9)
+            R=np.stack([e+d*x-m*z for x,z in A]);M_=np.stack([m]*len(A));w=np.arange(1,len(A)+1)*r*.7/L
+            P,N,t=(np.concatenate([P,R]),np.concatenate([N,M_]),np.concatenate([t,1+w])) if lado else (np.concatenate([R[::-1],P]),np.concatenate([M_,N]),np.concatenate([-w[::-1],t]))
+        P,N=P.swapaxes(0,ax),N.swapaxes(0,ax)
+        if ax:u=t
+        else:v=t
+    H,W=P.shape[:2];return grid(n,mat,lambda a,b:P[round(b*(H-1)),round(a*(W-1))],W-1,H-1,uv=lambda a,b:(u[round(a*(W-1))]*su,v[round(b*(H-1))]*sv))
+def cae(X,Y,sem):
+    """tela apoyada en el colchon: (X,Y) extendida -> 3D. Lo que sobra de la esquina cuelga en punta, como en las fotos"""
+    R=.06;cx=np.maximum(X,2.08+R);cy=np.clip(Y,-1.60+R,.12-R);dx,dy=X-cx,Y-cy;l=np.hypot(dx,dy);q=np.maximum(l,1e-9);dx,dy=dx/q,dy/q;s=np.maximum(l-R*PI/2,0)*(1-.17*(2*dx*dy)**2);t=np.minimum(l/R,PI/2)
+    on=cv2.GaussianBlur(costura.ruido(*X.shape,9,9,sem,1),(0,0),2);fi=.09+.27*(2*dx*dy)**2+.05*on*np.minimum(s/.15,1);o=R*np.sin(t)+s*np.sin(fi)
+    return np.stack([cx+dx*o,cy+dy*o,.60-R*(1-np.cos(t))-s*np.cos(fi)],-1)
+b,a=np.mgrid[0:1:260j,0:1:238j];P=cae(4.02-costura.LA*(1-a),-1.99+b*costura.LB,21);rel,g1,_,_=costura.edredon(1040,952)
+P=P+nrm(cv2.GaussianBlur(P,(0,0),5,borderType=cv2.BORDER_REPLICATE))*cv2.resize(rel+g1,(238,260),interpolation=cv2.INTER_AREA)[...,None]
+k=cv2.GaussianBlur(((a<.24)&((b<.21)|(b>.76))).astype(np.float32),(0,0),5)[...,None];P=P*(1-k)+k*cv2.GaussianBlur(np.pad(P,((15,15),(15,15),(0,0)),'reflect',reflect_type='odd'),(0,0),4)[15:-15,15:-15]   # la esquina plegada se alisa
+du=tela('duv','edredon',P,.013)
+b,a=np.mgrid[0:1:258j,0:1:84j];X=2.03+a*.82+.012*np.sin(b*5);P=cae(X,-1.90+b*2.40,21);P=P+nrm(P)*.030
+bv=BVHTree.FromPolygons([x.co[:] for x in du.data.vertices],[list(p.vertices) for p in du.data.polygons])
+for it in range(16):   # apoya sin copiar cada costura: alterna despegar y alisar
+    for p in P.reshape(-1,3):
+        loc,n,_,dd=bv.find_nearest(Vector(p),.3)
+        if loc:
+            q=(Vector(p)-loc).dot(n)
+            if q<.005:p+=np.array(n)*(.005-q)
+    if it<15:
+        Q=np.pad(P,((1,1),(1,1),(0,0)),'reflect',reflect_type='odd');P=P*.4+.15*(Q[:-2,1:-1]+Q[2:,1:-1]+Q[1:-1,:-2]+Q[1:-1,2:])
+th=tela('manta','manta',P.swapaxes(0,1)[:,::-1],.003,2.40/2.2,.82/.86)
+AL=np.load('rec/almohadas.npz')
+def almoh(n,k,mat,c,rx,rz,fl=0):
+    F,B=[q.copy() for q in AL[str(k)]]
+    for q in(F,B):   # la presion sola frunce de mas: se suaviza hacia el centro
+        q[...,2]*=.60;g=cv2.GaussianBlur(np.pad(q,((12,12),(12,12),(0,0)),'reflect',reflect_type='odd'),(0,0),4)[12:-12,12:-12];q[1:-1,1:-1]=q[1:-1,1:-1]*.35+g[1:-1,1:-1]*.65
+    if fl:   # volado festoneado de 3,5 cm alrededor de la costura
+        for ax in(1,0):
+            F=F.swapaxes(0,ax);L=[]
+            for lado in(0,1):
+                e,sg=(F[-1],1) if lado else (F[0],-1);s_=e[:,1 if ax else 0];fe=.036+.0065*np.abs(np.sin(s_*PI/.072))
+                R=[]
+                for t in(.2,.4,.6,.8,1):
+                    q=e.copy();q[:,0 if ax else 1]+=sg*fe*t;q[:,2]=e[:,2]*(1-t)+t*(.006*np.sin(s_*34+lado*2+k)+.003*np.sin(s_*71+k));R.append(q)
+                L.append(np.stack(R))
+            F=np.concatenate([L[0][::-1],F,L[1]]).swapaxes(0,ax)
+    os_=[tela(n,mat,F,.0025),tela(n+'d',mat,B[:,::-1],.0005)]
     mt=Matrix.Translation(Vector(c))@Matrix.Rotation(math.radians(90+rz),4,'Z')@Matrix.Rotation(math.radians(rx),4,'X')
-    for q in obs:q.matrix_world=mt
-# local x -> a lo ancho (y mundo), y local -> arriba/atras
-Rz=180
-almoh('al1','acolchado',.72,.50,.20,(3.83,-.31,.86),40,Rz+2,.25,seed=1);almoh('al2','acolchado',.72,.50,.20,(3.83,-1.16,.86),40,Rz-3,.25,seed=5)
-almoh('ag1','quilt',.74,.50,.19,(3.52,-.32,.835),38,Rz+3,.5,1,seed=9);almoh('ag2','quilt',.74,.50,.19,(3.53,-1.12,.835),41,Rz-5,.5,1,seed=14)
+    for q in os_:q.matrix_world=mt
+almoh('al1',0,'funda',(3.86,-.31,.865),44,182);almoh('al2',1,'funda',(3.86,-1.16,.865),44,177)
+almoh('ag1',2,'quilt',(3.55,-.32,.845),39,183,1);almoh('ag2',3,'quilt',(3.56,-1.13,.845),42,175,1)
 box('sab','sabana',(2.13,4.14),(-1.58,.10),(.32,.585),.05,seg=4)
 def poll(a,b):   # pollera plisada
     L=[(4.12,.13),(2.115,.13),(2.095,.11),(2.095,-1.59),(2.115,-1.61),(4.12,-1.61)];d=[0]
@@ -452,8 +465,13 @@ box('ue','plast',(-.28,.50),(1.02,1.32) if 0 else (.78,1.08),(.10,.66),.012,**ba
 for r in np.arange(.03,.235,.022): tube('ue2','grisint',[(-.02+r*math.cos(q),1.083,.38+r*math.sin(q)) for q in np.linspace(0,2*PI,41)[:-1]],.0022,5,B,closed=True)
 cyl('ue3','negro',(-.02,1.0801,.38),(-.02,1.0815,.38),.235,48,B);box('ue4','azul',(.30,.42),(1.0801,1.0815),(.50,.56),grp=B);box('ue4','rojo',(.30,.42),(1.0801,1.0815),(.47,.50),grp=B)
 # ---------------- edificio de enfrente y paisaje
-obj('fac','fachada',[(-11.9,31,-19),(15.3,31,-19),(15.3,31,32),(-11.9,31,32)],[(0,1,2,3)],((0,0),(1,0),(1,1),(0,1)),grp='fuera')
-quad('fac2','fachada',[(-11.9,43,-19),(-11.9,31,-19),(-11.9,31,32),(-11.9,43,32)],'fuera',((.33,0),(.34,0),(.34,1),(.33,1)));quad('fac3','fachada',[(15.3,31,-19),(15.3,43,-19),(15.3,43,32),(15.3,31,32)],'fuera',((.975,0),(.999,0),(.999,1),(.975,1)))
+fu=lambda x:(x+12.4)/27.7   # la textura arranca en x=-12.4 con una franja de canto en sombra
+def fac(x0,x1,y):quad('fac','fachada',[(x0,y,-19),(x1,y,-19),(x1,y,32),(x0,y,32)],'fuera',((fu(x0),0),(fu(x1),0),(fu(x1),1),(fu(x0),1)))
+def canto(x,y0,y1):quad('fac','fachada',[(x,y0,-19),(x,y1,-19),(x,y1,32),(x,y0,32)],'fuera',((.002,0),(.016,0),(.016,1),(.002,1)))
+fac(-11.9,15.3,31)
+for x0,x1,s_ in((-11.9,-11,.45),(-6.2,-.2,.6),(6,8,.25),(14.5,15.3,.45)):
+    fac(x0,x1,31-s_);canto(x0,31-s_,31);canto(x1,31-s_,31)
+canto(-11.9,31,43);canto(15.3,31,43)
 RR=400;rad=math.radians
 grid('pano','pano',lambda a,b:(.6+RR*math.cos(rad(-50+120*b))*math.sin(rad(-95+190*a)),1.4+RR*math.cos(rad(-50+120*b))*math.cos(rad(-95+190*a)),1.5+RR*math.sin(rad(-50+120*b))),64,40,'fuera')
 applyall()
