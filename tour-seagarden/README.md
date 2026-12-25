@@ -2,7 +2,7 @@
 
 Modelo 3D del monoambiente para caminar por dentro, en three.js. No usa fotos como escenario: cada objeto es geometría, medida a partir de las fotos del anuncio.
 
-- `casa.bin` / `casa.json`: geometría y materiales. `luz_*.webp`: luz precalculada en Blender (Cycles). `tex/`: texturas.
+- `geometria.json` / `casa.json`: geometría y materiales. `luz_*.webp`: luz precalculada en Blender (Cycles). `tex/`: texturas.
 - `casa.js`: carga y materiales. `plano.js`: por dónde se puede caminar. `app.js`: cámara, gestos y paseo automático.
 - `herramientas/`, en este orden: `textures.py`, `cloth.py`, `build.py`, `uvlm.py`, `bake.py <atlas> 2048 <muestras>`, `mascara.py 2048`, `luz.py 2048 <salida>`, `export.py`. Se corren desde una carpeta de trabajo con `tools/`, `tex/` y `rec/`, con el paquete `bpy` 5.3.
 - Pruebas: `plano.test.mjs` (caminos) y `uso.js` (navegador, necesita Playwright).

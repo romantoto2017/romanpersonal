@@ -24,7 +24,7 @@ export async function cargar(renderer,avance){
   const total=PESO.total;let leido=0;
   const baja=async u=>{const r=await fetch(u);if(!r.ok)throw Error(u+' '+r.status);const rd=r.body.getReader(),p=[];for(;;){const{done,value}=await rd.read();if(done)break;p.push(value);leido+=value.length;avance(Math.min(leido/total,1))}return new Blob(p)};
   const tex=async(u,srgb)=>{const t=new T.Texture(await createImageBitmap(await baja(u),{imageOrientation:'flipY',colorSpaceConversion:'none',premultiplyAlpha:'none'}));t.flipY=false;if(srgb)t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());t.needsUpdate=true;return t};
-  const [J,bin,luz]=await Promise.all([baja('casa.json').then(b=>b.text()).then(JSON.parse),baja('casa.bin').then(async b=>{const h=new Uint8Array(await b.slice(0,2).arrayBuffer());return h[0]===31&&h[1]===139?new Response(b.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer():b.arrayBuffer()}),baja('luz.json').then(b=>b.text()).then(JSON.parse)]);
+  const [J,bin,luz]=await Promise.all([baja('casa.json').then(b=>b.text()).then(JSON.parse),baja('geometria.json').then(b=>b.text()).then(t=>{const q=atob(JSON.parse(t)[0]),u=new Uint8Array(q.length);for(let i=0;i<q.length;i++)u[i]=q.charCodeAt(i);return new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()}),baja('luz.json').then(b=>b.text()).then(JSON.parse)]);
   const cola={},pide=(f,s)=>cola[f]??=tex('tex/'+f,s);
   const LM={};await Promise.all([...Object.keys(luz).map(async k=>{const t=await tex(`luz_${k}.webp`,true);t.channel=1;t.wrapS=t.wrapT=T.ClampToEdgeWrapping;t.anisotropy=1;LM[k]=t}),...Object.values(J.mats).flatMap(m=>[m.map&&pide(m.map,true),m.nrm&&pide(m.nrm,false)])]);
   const casa=new T.Group(),mats=[],vidrios=[];let espejo;
@@ -67,4 +67,4 @@ export async function cargar(renderer,avance){
       this.env=nu.map(e=>e.texture);for(const m of mats){m.envMap=nu[m.userData.reg].texture;m.needsUpdate=true}viejos.forEach(e=>e.dispose());viejos=nu}
     pm.dispose();renderer.toneMapping=tm}};
 }
-export const PESO={total:15017274};
+export const PESO={total:17502524};

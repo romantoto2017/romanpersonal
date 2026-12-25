@@ -1,5 +1,5 @@
 # malla compacta propia: un bloque por (atlas, material, region)
-import bpy,os,json,numpy as np,gzip,sys
+import bpy,base64,os,json,numpy as np,gzip,sys
 bpy.ops.wm.open_mainfile(filepath=os.path.abspath('rec/bake.blend'));OUT=sys.argv[1];os.makedirs(OUT,exist_ok=True)
 parts=[];buf=bytearray();mats={}
 def srgb(c):return [round(float(12.92*x if x<=.0031308 else 1.055*x**(1/2.4)-.055),4) for x in c[:3]]
@@ -31,5 +31,5 @@ for o in bpy.data.objects:
             while len(buf)%4:buf.append(0)
             v0=len(buf);buf+=q.tobytes();i0=len(buf);buf+=ix.tobytes()
             parts.append(dict(at=o.name[3:] if o.name.startswith('AT_') else '',g=g,mat=ma.name,reg=int(r),v=[v0,len(q)],i=[i0,len(ix),int(o32)],lo=[float(x) for x in lo],s=sc));nv+=len(q);nt+=len(ix)//3
-open(OUT+'/casa.bin','wb').write(gzip.compress(bytes(buf),9));json.dump(dict(parts=parts,mats=mats),open(OUT+'/casa.json','w'),separators=(',',':'))
-print('partes',len(parts),'mats',len(mats),'vert',nv,'tri',nt,'bin',len(buf)//1024,'gz',os.path.getsize(OUT+'/casa.bin')//1024)
+json.dump([base64.b64encode(gzip.compress(bytes(buf),9)).decode()],open(OUT+'/geometria.json','w'));json.dump(dict(parts=parts,mats=mats),open(OUT+'/casa.json','w'),separators=(',',':'))
+print('partes',len(parts),'mats',len(mats),'vert',nv,'tri',nt,'bin',len(buf)//1024,'gz',os.path.getsize(OUT+'/geometria.json')//1024)
