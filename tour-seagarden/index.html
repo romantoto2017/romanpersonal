@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8">
-<title>Sea Garden, piso 7: casa en 3D</title>
-<meta name="claude:search" content="Modelo 3D realista de un monoambiente en Punta del Este para caminar libremente por dentro: dormitorio, cocina, baño y balcón. Modelado a medida en Blender con la luz calculada y mostrado en tiempo real con three.js. Incluye un paseo automático con cámara de cine.">
+<title>Sea Garden, piso 7: casa y edificio en 3D</title>
+<meta name="claude:search" content="Modelo 3D realista de un monoambiente en Punta del Este y de los espacios comunes de su edificio para caminar libremente por dentro: piletas, spa, gimnasio, juegos, cine, parrillero y más. Modelado a medida en Blender con la luz calculada y mostrado en tiempo real con three.js. Incluye un paseo automático con cámara de cine.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&display=swap">
 <style>
@@ -14,7 +14,7 @@ button:active{transform:scale(.97)}:focus-visible{outline:2px solid var(--ink);o
 .b{min-height:44px;padding:0 16px;border-radius:8px;background:rgb(27 26 24/.78);font-weight:500;white-space:nowrap}.b[aria-current=true]{background:var(--brick)}
 @media(hover:hover){.b:hover{background:rgb(27 26 24/.95)}.b[aria-current=true]:hover{background:var(--brick)}}
 header{position:fixed;inset:0 0 auto;padding:16px;display:flex;justify-content:flex-end;gap:8px;pointer-events:none}header>*{pointer-events:auto}
-nav{position:fixed;inset:auto 0 0;padding:16px;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;touch-action:pan-x}nav::-webkit-scrollbar{display:none}nav::before,nav::after{content:"";margin:auto}nav button{flex:none}
+#pie{position:fixed;inset:auto 0 0;padding:16px 0;display:grid;gap:8px}nav{padding:0 16px;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;touch-action:pan-x}nav::-webkit-scrollbar{display:none}nav::before,nav::after{content:"";margin:auto}nav button{flex:none}
 nav,header{transition:opacity 300ms ease}.idle nav,.idle header{opacity:0}.idle nav *,.idle header *{pointer-events:none}.film.idle canvas{cursor:none}
 #hint,#msg{position:fixed;left:50%;top:76px;translate:-50% 0;width:max-content;max-width:calc(100% - 32px);padding:10px 16px;border-radius:8px;background:rgb(27 26 24/.82);transition:opacity 300ms ease;pointer-events:none;text-align:center;text-wrap:balance}.gone{opacity:0!important;pointer-events:none}
 #load{position:fixed;inset:0;background:var(--frame);display:grid;place-content:center;justify-items:center;gap:20px;text-align:center;padding:24px;transition:opacity 900ms ease}
@@ -24,7 +24,7 @@ nav,header{transition:opacity 300ms ease}.idle nav,.idle header{opacity:0}.idle 
 <canvas id="c" tabindex="0" aria-label="Casa en 3D. Flechas o W A S D para caminar, Q y E para girar."></canvas>
 <header><button class="b" id="play">Paseo automático</button><button class="b" id="full">Pantalla completa</button></header>
 <div id="hint">Arrastrá para mirar y tocá el piso para caminar</div><div id="msg" role="alert" hidden></div>
-<nav aria-label="Ir a"></nav>
-<div id="load"><strong>Sea Garden, piso 7</strong><p>Monoambiente en Playa Mansa, Punta del Este</p><div id="track"><div id="bar"></div></div></div>
+<div id="pie"><nav id="lug" aria-label="Lugares de este espacio"></nav><nav id="esp" aria-label="Espacios"></nav></div>
+<div id="load"><strong>Sea Garden, piso 7</strong><p>El monoambiente y los espacios comunes del edificio</p><div id="track"><div id="bar"></div></div></div>
 <script type="module" src="app.js"></script>
 </body></html>

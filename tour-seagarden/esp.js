@@ -1,0 +1,2 @@
+// carpeta, nombre, bytes que baja
+export default [["", "Departamento", 16412825], ["lobby/", "Lobby", 2067996], ["reuniones/", "Reuniones", 1992089], ["pasillo/", "Pasillo", 465166], ["piscina/", "Piletas", 5985751], ["spa/", "Spa", 1197106], ["masajes/", "Masajes", 742068], ["gimnasio/", "Gimnasio", 2585463], ["juegos/", "Juegos", 3310112], ["cine/", "Cine", 1833082], ["parrillero/", "Parrillero", 2850760], ["lavadero/", "Lavadero", 548766]];
