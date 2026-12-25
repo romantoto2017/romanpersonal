@@ -1,48 +1,30 @@
 <!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8">
-<title>Sea Garden, piso 7: recorrido 3D</title>
-<meta name="claude:search" content="Recorrido 3D interactivo de un monoambiente en Punta del Este y los espacios comunes de su edificio, armado con las fotos del anuncio y su profundidad. Se mira arrastrando, se avanza tocando y se acerca con la rueda, como en Street View. Incluye un recorrido automático cinematográfico a pantalla completa.">
+<title>Sea Garden, piso 7: casa en 3D</title>
+<meta name="claude:search" content="Modelo 3D realista de un monoambiente en Punta del Este para caminar libremente por dentro: dormitorio, cocina, baño y balcón. Modelado a medida en Blender con la luz calculada y mostrado en tiempo real con three.js. Incluye un paseo automático con cámara de cine.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&display=swap">
 <style>
 :root{color-scheme:dark;--ink:#f6f3ee;--dim:#cfc8bd;--frame:#1b1a18;--brick:#b5492f;--out:cubic-bezier(.23,1,.32,1)}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
-html,body{margin:0;height:100%;overflow:hidden;background:var(--frame);color:var(--ink);font:16px/1.4 Figtree,system-ui,sans-serif;overscroll-behavior:none}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--frame);color:var(--ink);font:16px/1.4 Figtree,system-ui,sans-serif;overscroll-behavior:none;user-select:none;-webkit-user-select:none}
 canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;display:block}canvas:active{cursor:grabbing}
-button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;transition:transform 160ms var(--out),background-color 160ms ease,opacity 200ms ease}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;transition:transform 160ms var(--out),background-color 160ms ease}
 button:active{transform:scale(.97)}:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
-.b{min-height:44px;padding:0 16px;border-radius:8px;background:rgb(27 26 24/.78);font-weight:500}
-@media(hover:hover){.b:hover{background:rgb(27 26 24/.95)}#rail button:hover i{opacity:1}}
+.b{min-height:44px;padding:0 16px;border-radius:8px;background:rgb(27 26 24/.78);font-weight:500;white-space:nowrap}.b[aria-current=true]{background:var(--brick)}
+@media(hover:hover){.b:hover{background:rgb(27 26 24/.95)}.b[aria-current=true]:hover{background:var(--brick)}}
 header{position:fixed;inset:0 0 auto;padding:16px;display:flex;justify-content:flex-end;gap:8px;pointer-events:none}header>*{pointer-events:auto}
-#dock{position:fixed;inset:auto 0 0;padding-top:72px;background:linear-gradient(transparent,rgb(18 17 15/.82) 62%);pointer-events:none;transition:transform 420ms var(--out)}
-#dock>*{pointer-events:auto}
-#now{display:flex;align-items:end;gap:16px;padding:0 20px 12px;pointer-events:none}#now>div:first-child{flex:1}
-h1{margin:0;font-size:clamp(26px,4vw,40px);line-height:1.05;font-weight:600;letter-spacing:-.01em;text-wrap:balance}
-#count{color:var(--dim);font-variant-numeric:tabular-nums;min-height:22px;display:block}
-#steps{display:flex;gap:8px;pointer-events:auto}
-#rail{display:flex;gap:28px;overflow-x:auto;padding:0 20px 16px;scrollbar-width:none;position:relative}#rail::-webkit-scrollbar{display:none}
-#rail section{flex:none}#rail h2{margin:0 0 8px;font-size:14px;font-weight:500;color:var(--dim);position:sticky;left:0;width:max-content}
-#rail section div{display:flex;gap:8px;align-items:start}#rail button{flex:none;width:112px;padding:0;text-align:left;font-size:14px;line-height:1.2}
-#rail i{--w:112px;display:block;width:var(--w);height:72px;background:url(escenas/miniaturas.jpg) calc(var(--n)*var(--w)*-1) 50%/calc(var(--w)*27) auto;border-radius:6px;opacity:.78;margin-bottom:6px;transition:opacity 160ms ease}
-#rail [aria-current=true] i{opacity:1;box-shadow:0 0 0 2px var(--frame),0 0 0 4px var(--brick)}#rail section div{padding:4px}#rail [aria-current=true]{font-weight:600}
-.film #steps,.film #count{visibility:hidden}#rail,header{transition:opacity 300ms ease}.idle #rail,.idle header{opacity:0}.idle #rail,.idle #rail *,.idle header *{pointer-events:none}.idle #dock{transform:translateY(112px)}.idle #hint{opacity:0}.film.idle{cursor:none}
-#pins button{position:fixed;left:-22px;top:-22px;width:44px;height:44px;visibility:hidden;transition:none}
-#pins button::before{content:"";position:absolute;inset:12px 2px;border-radius:50%;border:3px solid #fff;background:rgb(255 255 255/.28);box-shadow:0 1px 6px rgb(0 0 0/.45)}
-@media(hover:hover){#pins button:hover::before{background:rgb(255 255 255/.7)}}
+nav{position:fixed;inset:auto 0 0;padding:16px;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;touch-action:pan-x}nav::-webkit-scrollbar{display:none}nav::before,nav::after{content:"";margin:auto}nav button{flex:none}
+nav,header{transition:opacity 300ms ease}.idle nav,.idle header{opacity:0}.idle nav *,.idle header *{pointer-events:none}.film.idle canvas{cursor:none}
 #hint,#msg{position:fixed;left:50%;top:76px;translate:-50% 0;width:max-content;max-width:calc(100% - 32px);padding:10px 16px;border-radius:8px;background:rgb(27 26 24/.82);transition:opacity 300ms ease;pointer-events:none;text-align:center;text-wrap:balance}.gone{opacity:0!important;pointer-events:none}
-#wait{position:fixed;left:50%;top:50%;width:36px;height:36px;margin:-18px;border-radius:50%;border:3px solid rgb(255 255 255/.3);border-top-color:#fff;animation:r .6s linear infinite;pointer-events:none}@keyframes r{to{rotate:1turn}}
-#load{position:fixed;inset:0;background:var(--frame);display:grid;place-content:center;justify-items:center;gap:20px;text-align:center;padding:24px;transition:opacity 800ms ease}
-#load strong{font-size:clamp(32px,6vw,52px);line-height:1.05;font-weight:600}#load p{margin:0;color:var(--dim);max-width:44ch}#track{width:200px;height:3px;background:rgb(255 255 255/.18)}#bar{height:100%;background:var(--brick);transform-origin:0 0;transform:scaleX(0);transition:transform 200ms linear}
-@media(max-width:600px){#rail button{width:92px}#rail i{--w:92px;height:60px}#now{padding-inline:16px}#rail{padding-inline:16px}}
-@media(max-height:480px){#rail h2{display:none}#rail i{height:44px}#dock{padding-top:32px}h1{font-size:24px}}
-@media(prefers-reduced-motion:reduce){#dock,button{transition:none}}
+#load{position:fixed;inset:0;background:var(--frame);display:grid;place-content:center;justify-items:center;gap:20px;text-align:center;padding:24px;transition:opacity 900ms ease}
+#load strong{font-size:clamp(32px,6vw,52px);line-height:1.05;font-weight:600;text-wrap:balance}#load p{margin:0;color:var(--dim)}#track{width:200px;height:3px;background:rgb(255 255 255/.18)}#bar{height:100%;background:var(--brick);transform-origin:0 0;transform:scaleX(0);transition:transform 200ms linear}
+@media(prefers-reduced-motion:reduce){button{transition:none}}
 </style></head><body>
-<canvas id="c" tabindex="0" aria-label="Vista 3D. Flechas izquierda y derecha para mirar, arriba y abajo para cambiar de punto, más y menos para acercar."></canvas>
-<div id="pins"></div>
-<header><button class="b" id="play">Recorrido automático</button><button class="b" id="full">Pantalla completa</button></header>
-<div id="hint">Arrastrá para mirar, tocá para avanzar, usá la rueda o dos dedos para acercar</div><div id="msg" role="alert" hidden></div>
-<div id="dock"><div id="now"><div><h1 id="name" aria-live="polite">Sea Garden</h1><span id="count"></span></div><div id="steps" hidden><button class="b" id="prev">Anterior</button><button class="b" id="next">Siguiente</button></div></div><nav id="rail" aria-label="Lugares"></nav></div>
-<div id="wait" hidden></div>
+<canvas id="c" tabindex="0" aria-label="Casa en 3D. Flechas o W A S D para caminar, Q y E para girar."></canvas>
+<header><button class="b" id="play">Paseo automático</button><button class="b" id="full">Pantalla completa</button></header>
+<div id="hint">Arrastrá para mirar y tocá el piso para caminar</div><div id="msg" role="alert" hidden></div>
+<nav aria-label="Ir a"></nav>
 <div id="load"><strong>Sea Garden, piso 7</strong><p>Monoambiente en Playa Mansa, Punta del Este</p><div id="track"><div id="bar"></div></div></div>
 <script type="module" src="app.js"></script>
 </body></html>

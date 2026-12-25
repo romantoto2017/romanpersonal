@@ -1,12 +1,12 @@
-# Recorrido 3D del monoambiente (Sea Garden)
+# Sea Garden, piso 7: casa en 3D
 
-Visor en three.js que arma un recorrido tipo Street View solo con las fotos del anuncio.
+Modelo 3D del monoambiente para caminar por dentro, en three.js. No usa fotos como escenario: cada objeto es geometría, medida a partir de las fotos del anuncio.
 
-- `engine.js`: cada foto es una malla con profundidad; por pixel se mezclan las fotos que mejor vieron ese punto.
-- `app.js`: navegacion, modo cine, gestos. `places.js`: lugares y orden de las vistas.
-- `herramientas/`: `infer.py` (poses y profundidad con Depth Anything 3 Large) -> `ba.py` (ajuste fino con puntos en comun; si las fotos no se superponen de verdad, quedan como vistas separadas) -> `pack.py` -> `bundle.py`.
+- `casa.bin` / `casa.json`: geometría y materiales. `luz_*.webp`: luz precalculada en Blender (Cycles). `tex/`: texturas.
+- `casa.js`: carga y materiales. `plano.js`: por dónde se puede caminar. `app.js`: cámara, gestos y paseo automático.
+- `herramientas/`, en este orden: `textures.py`, `cloth.py`, `build.py`, `uvlm.py`, `bake.py <atlas> 2048 <muestras>`, `luz.py`, `export.py`. Se corren desde una carpeta de trabajo con `tools/`, `tex/` y `rec/`, con el paquete `bpy` 5.3.
+- Pruebas: `plano.test.mjs` (caminos) y `uso.js` (navegador, necesita Playwright).
 
-`escenas/` (las fotos y su profundidad, 46 MB) **no se versiona**: este repo es publico y las fotos son del anfitrion.
-Sin esa carpeta el visor no muestra nada.
+**Faltan tres archivos a propósito**: `tex/art.jpg`, `tex/tv.jpg` y `tex/pano.jpg` salen de las fotos del anfitrión y este repo es público. Sin ellos el visor no carga.
 
-Para correrlo: servir la carpeta con cualquier servidor estatico (`npx http-server tour-seagarden`).
+Para correrlo: `npx http-server tour-seagarden`.
