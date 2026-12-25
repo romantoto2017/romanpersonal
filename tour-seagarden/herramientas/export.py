@@ -25,11 +25,11 @@ for o in bpy.data.objects:
             s=L[(mi==m)&(rg==r)].ravel()
             if not len(s):continue
             ma=me.materials[m];mat(ma);p,nn,u,l=P[s],N[s],U[s],M[s]
-            u=u-np.floor(u.min(0));lo=p.min(0);sc=max(float((p.max(0)-lo).max()),1e-4)
+            u=u-np.floor(u.min(0));PASO=2**-13*(1 if g!='fuera' else 256);lo=np.floor(p.min(0)/PASO)*PASO;sc=PASO*65535;assert (p.max(0)-lo).max()<=sc  # misma grilla para todas: sin rendijas entre piezas
             rec=np.zeros(len(s),dtype=[('p','<u2',4),('n','i1',4),('l','<u2',2),('u','<f4',2)]);rec['p'][:,:3]=np.round((p-lo)/sc*65535);rec['n'][:,:3]=np.round(nn*127);rec['l']=np.round(np.clip(l,0,1)*65535);rec['u']=np.round(u,4)
             q,inv=np.unique(rec,return_inverse=True);o32=len(q)>65535;ix=inv.ravel().astype('<u4' if o32 else '<u2')
             while len(buf)%4:buf.append(0)
             v0=len(buf);buf+=q.tobytes();i0=len(buf);buf+=ix.tobytes()
-            parts.append(dict(at=o.name[3:] if o.name.startswith('AT_') else '',g=g,mat=ma.name,reg=int(r),v=[v0,len(q)],i=[i0,len(ix),int(o32)],lo=[round(float(x),5) for x in lo],s=round(sc,6)));nv+=len(q);nt+=len(ix)//3
+            parts.append(dict(at=o.name[3:] if o.name.startswith('AT_') else '',g=g,mat=ma.name,reg=int(r),v=[v0,len(q)],i=[i0,len(ix),int(o32)],lo=[float(x) for x in lo],s=sc));nv+=len(q);nt+=len(ix)//3
 open(OUT+'/casa.bin','wb').write(gzip.compress(bytes(buf),9));json.dump(dict(parts=parts,mats=mats),open(OUT+'/casa.json','w'),separators=(',',':'))
 print('partes',len(parts),'mats',len(mats),'vert',nv,'tri',nt,'bin',len(buf)//1024,'gz',os.path.getsize(OUT+'/casa.bin')//1024)
